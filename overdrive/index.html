@@ -7,6 +7,8 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5384675685161579" crossorigin="anonymous"></script>
+  <script defer src="../ads.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -539,7 +541,18 @@
       window.addEventListener("touchmove", onPointerMove, { passive: false });
       window.addEventListener("touchend", onPointerUp);
 
-      restartBtn.addEventListener("click", resetGame);
+      restartBtn.addEventListener("click", () => {
+        if (window.AgeliusAds) {
+          window.AgeliusAds.triggerBreak({
+            type: "next",
+            name: "overdrive-restart",
+            audioCtx: sound.ctx,
+            afterBreak: resetGame
+          });
+        } else {
+          resetGame();
+        }
+      });
 
       // --- Main Render Loop ---
       function update() {

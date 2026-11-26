@@ -68,17 +68,29 @@ export const App: React.FC = () => {
 
   // Regenerate Universe when seed or tier changes
   const handleRegenerateUniverse = () => {
-    const newLeague = LeagueGenerator.generateLeague(universeSeed, tier, 2026);
-    setLeague(newLeague);
-    const populated = FormationEngine.populateStarting11(currentTactic, newLeague.clubs[0].players);
-    setCurrentTactic(populated);
+    const run = () => {
+      const newLeague = LeagueGenerator.generateLeague(universeSeed, tier, 2026);
+      setLeague(newLeague);
+      const populated = FormationEngine.populateStarting11(currentTactic, newLeague.clubs[0].players);
+      setCurrentTactic(populated);
 
-    const freshSchedule = FixtureGenerator.generateSchedule(newLeague.clubs, `${universeSeed}-fixtures`);
-    setMatchdays(freshSchedule);
-    setStandings(FixtureGenerator.calculateStandings(newLeague.clubs, freshSchedule));
-    setSelectedFixture(null);
+      const freshSchedule = FixtureGenerator.generateSchedule(newLeague.clubs, `${universeSeed}-fixtures`);
+      setMatchdays(freshSchedule);
+      setStandings(FixtureGenerator.calculateStandings(newLeague.clubs, freshSchedule));
+      setSelectedFixture(null);
 
-    showToast(`Universe re-generated with seed "${universeSeed}" (${newLeague.name})`);
+      showToast(`Universe re-generated with seed "${universeSeed}" (${newLeague.name})`);
+    };
+
+    if (window.AgeliusAds) {
+      window.AgeliusAds.triggerBreak({
+        type: 'next',
+        name: 'pitchcore-new-universe',
+        afterBreak: run
+      });
+    } else {
+      run();
+    }
   };
 
   // Tier change handler

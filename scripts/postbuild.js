@@ -17,17 +17,21 @@ if (fs.existsSync(fileToProcess)) {
   content = content.replace(/<script type="module" crossorigin>/g, '<script>');
   content = content.replace(/<script type="module">/g, '<script>');
 
-  // Safely locate <script>...</script> without String.prototype.replace dollar-interpolation
-  const scriptStartTag = '<script>';
-  const scriptEndTag = '</script>';
-  const startIdx = content.indexOf(scriptStartTag);
-  const endIdx = content.indexOf(scriptEndTag);
+  // Relocate the largest inline <script>...</script> (Vite IIFE bundle) without touching external/head ad scripts.
+  const scriptRegex = /<script>[\s\S]*?<\/script>/g;
+  let largestMatch = null;
+  let match;
+  while ((match = scriptRegex.exec(content)) !== null) {
+    if (!largestMatch || match[0].length > largestMatch[0].length) {
+      largestMatch = match;
+    }
+  }
 
-  if (startIdx !== -1 && endIdx !== -1) {
-    const fullScriptTag = content.slice(startIdx, endIdx + scriptEndTag.length);
-    // Remove script from its current location in <head>
-    content = content.slice(0, startIdx) + content.slice(endIdx + scriptEndTag.length);
-    // Insert script right before </body>
+  if (largestMatch) {
+    const fullScriptTag = largestMatch[0];
+    const startIdx = largestMatch.index;
+    const endIdx = startIdx + fullScriptTag.length;
+    content = content.slice(0, startIdx) + content.slice(endIdx);
     const bodyEndIdx = content.lastIndexOf('</body>');
     if (bodyEndIdx !== -1) {
       content = content.slice(0, bodyEndIdx) + fullScriptTag + '\n' + content.slice(bodyEndIdx);

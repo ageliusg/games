@@ -1625,13 +1625,35 @@ class LifeLinesEngine {
     if (btnNewLife) {
       btnNewLife.addEventListener('click', () => {
         document.getElementById('deathModal').classList.remove('active');
-        this.startNewLife();
+        const run = () => this.startNewLife();
+        if (window.AgeliusAds) {
+          window.AgeliusAds.triggerBreak({
+            type: 'next',
+            name: 'lifelines-new-life',
+            audioCtx: typeof sound !== 'undefined' ? sound.ctx : null,
+            afterBreak: run
+          });
+        } else {
+          run();
+        }
       });
     }
 
     const btnDynasty = document.getElementById('btnContinueDynasty');
     if (btnDynasty) {
-      btnDynasty.addEventListener('click', () => this.continueAsHeir());
+      btnDynasty.addEventListener('click', () => {
+        const run = () => this.continueAsHeir();
+        if (window.AgeliusAds) {
+          window.AgeliusAds.triggerBreak({
+            type: 'next',
+            name: 'lifelines-dynasty',
+            audioCtx: typeof sound !== 'undefined' ? sound.ctx : null,
+            afterBreak: run
+          });
+        } else {
+          run();
+        }
+      });
     }
 
     window.addEventListener('keydown', (e) => {

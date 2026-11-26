@@ -1657,7 +1657,16 @@
   };
 
   document.getElementById('btn-restart').onclick = () => {
-    initGame();
+    if (window.AgeliusAds) {
+      window.AgeliusAds.triggerBreak({
+        type: 'next',
+        name: 'playlog-restart',
+        audioCtx: window.soundFX && window.soundFX.ctx,
+        afterBreak: () => initGame()
+      });
+    } else {
+      initGame();
+    }
   };
 
   document.getElementById('btn-pause').onclick = () => {

@@ -12,6 +12,8 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5384675685161579" crossorigin="anonymous"></script>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=VT323&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
 
   <style>
@@ -576,6 +578,95 @@
       text-decoration: underline;
     }
 
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--neon-cyan);
+      outline-offset: 3px;
+    }
+
+    /* CRAWLABLE ARCADE GUIDES */
+    .arcade-guides {
+      background: #0d081a;
+      border: 2px solid var(--border-beveled);
+      border-radius: 10px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .guides-heading {
+      font-family: var(--font-arcade);
+      font-size: 13px;
+      color: var(--neon-cyan);
+      letter-spacing: 1px;
+      line-height: 1.5;
+    }
+
+    .guides-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .guide-card {
+      background: var(--bg-cabinet);
+      border: 1px solid var(--border-beveled);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .guide-card h3 {
+      font-family: var(--font-pixel);
+      font-size: 14px;
+      color: var(--text-arcade);
+    }
+
+    .guide-card p {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: #cbd5e1;
+    }
+
+    /* CLS-SAFE HUB AD CONTAINER */
+    .hub-ad-slot {
+      min-height: 100px;
+      contain: layout style;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+      border: 1px dashed var(--border-beveled);
+      border-radius: 8px;
+      background: rgba(17, 11, 34, 0.55);
+    }
+
+    .hub-ad-slot[hidden] {
+      display: none;
+    }
+
+    .ad-slot-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      color: var(--text-dim);
+    }
+
+    .footer-nav {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 4px;
+    }
+
     /* NO RESULTS */
     .no-cartridges {
       grid-column: 1 / -1;
@@ -834,6 +925,46 @@
 
     </main>
 
+    <!-- HOW TO PLAY & GAME MECHANICS GUIDES -->
+    <section class="arcade-guides" aria-labelledby="guides-heading">
+      <h2 id="guides-heading" class="guides-heading">HOW TO PLAY: ARCADE GUIDES</h2>
+      <div class="guides-grid">
+        <article class="guide-card">
+          <h3>Playlog Grid: DOOH Dispatcher</h3>
+          <p>
+            Drag fiber trunks from the central Playlog SSP Hub or District Relays to landmark digital screens before their playlist cache hits zero. Click screens to run emergency fast-syncs, upgrade panels to 4K, and reboot glitched players. Keep network SLA reliability above 50% while managing MobileLED trucks and shift upgrades.
+          </p>
+        </article>
+        <article class="guide-card">
+          <h3>Overdrive: Block Clearer</h3>
+          <p>
+            Drag polyomino shapes onto the 8x8 board to fill complete horizontal rows or vertical columns. Clearing multiple lines in a single turn or back-to-back builds a combo streak for bonus points. Plan space ahead for large 3x3 and L-shaped blocks before the board locks up.
+          </p>
+        </article>
+        <article class="guide-card">
+          <h3>LifeLines: The +Age Simulator</h3>
+          <p>
+            Tap "+ Age 1 Year" to progress through school, university, careers, investments, and random life events while balancing Happy, Health, Smarts, and Looks. Use the Activities tab to train stats, invest in real estate or crypto, escape prison via the stealth maze, and pass your estate to an heir.
+          </p>
+        </article>
+        <article class="guide-card">
+          <h3>PitchCore: Deep Football Manager</h3>
+          <p>
+            Configure a 5x5 tactical grid with player roles, simulate fixtures in 20-second ticks, and inspect spatial expected goals (xG) shot maps. Generate new deterministic league universes by seed, manage Tier 1 and Tier 2 clubs, and save or export your club state locally.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- CLS-SAFE DISPLAY AD SLOT (HIDDEN UNTIL ADSENSE IS ENABLED) -->
+    <aside id="hub-ad-slot" class="hub-ad-slot" aria-label="Advertisement" hidden>
+      <span class="ad-slot-label">ADVERTISEMENT</span>
+      <ins class="adsbygoogle"
+           style="display:block;width:100%;min-height:90px"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+    </aside>
+
     <!-- KEYBOARD ARCADE SHORTCUTS -->
     <section class="arcade-help-bar">
       <span><span class="arcade-key-pill">[1]</span> PLAYLOG</span>
@@ -849,9 +980,16 @@
     <footer>
       <div>AGELIUS GAMES // COIN-OP RETRO ARCADE SUITE</div>
       <div>HOSTED AT <a href="https://games.ageliusg.tech">GAMES.AGELIUSG.TECH</a> • OPEN SOURCE ON <a href="https://github.com/ageliusg/games" target="_blank" rel="noopener noreferrer">GITHUB</a></div>
+      <nav class="footer-nav" aria-label="Site information">
+        <a href="about.html">ABOUT</a>
+        <a href="privacy.html">PRIVACY POLICY</a>
+        <a href="contact.html">CONTACT</a>
+      </nav>
     </footer>
 
   </div>
+
+  <script defer src="ads.js"></script>
 
   <!-- PROCEDURAL 8-BIT AUDIO & RETRO ARCADE INTERACTIONS -->
   <script>
