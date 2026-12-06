@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 const srcHtml = path.resolve('football-manager/football.html');
-const destHtml = path.resolve('football-manager/index.html');
+const destHtml = path.resolve('football-manager/football-manager.html');
 
 let fileToProcess = destHtml;
 if (fs.existsSync(srcHtml)) {

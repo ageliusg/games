@@ -1,5 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
-  "outputDirectory": "."
+  "outputDirectory": ".",
+  "redirects": [
+    { "source": "/playlog-grid", "destination": "/playlog-grid/playlog-grid.html", "permanent": false },
+    { "source": "/playlog-grid/", "destination": "/playlog-grid/playlog-grid.html", "permanent": false },
+    { "source": "/overdrive", "destination": "/overdrive/overdrive.html", "permanent": false },
+    { "source": "/overdrive/", "destination": "/overdrive/overdrive.html", "permanent": false },
+    { "source": "/lifelines", "destination": "/lifelines/lifelines.html", "permanent": false },
+    { "source": "/lifelines/", "destination": "/lifelines/lifelines.html", "permanent": false },
+    { "source": "/football-manager", "destination": "/football-manager/football-manager.html", "permanent": false },
+    { "source": "/football-manager/", "destination": "/football-manager/football-manager.html", "permanent": false }
+  ]
 }
