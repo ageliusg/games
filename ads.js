@@ -1,8 +1,8 @@
 (function () {
   window.AGELIUS_ADS_CONFIG = {
-    enabled: true,
+    enabled: false,
     publisherId: 'ca-pub-5384675685161579',
-    hubBannerSlotId: '', // Add your responsive Display ad unit slot ID after creating it in AdSense
+    hubBannerSlotId: '', // Add your responsive Display ad unit slot ID if AdSense is later approved
     testMode: false, // Set true to test H5 adBreak() with data-adbreak-test="on"
     frequencyHint: '30s'
   };
