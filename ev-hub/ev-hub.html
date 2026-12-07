@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VoltYard: Isometric EV Hub Tycoon</title>
+  <meta name="monetag" content="ecf77f285e02075b0fae825747f35c00">
+  <link rel="dns-prefetch" href="https://nap5k.com">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Tycoon Resource & Telemetry Bar -->
+    <header class="hud-top" aria-label="Station telemetry">
+      <div class="hud-brand">
+        <a href="../index.html" class="btn-tycoon btn-back" title="Back to Games Hub">Hub</a>
+        <div class="brand-title">
+          <span class="brand-name">VoltYard</span>
+          <span id="site-badge" class="site-badge">Neighborhood Lot</span>
+        </div>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric-box" title="Available Cash">
+          <span class="metric-label">CASH</span>
+          <span id="ui-cash" class="metric-value">Rp 25,000,000</span>
+        </div>
+
+        <div class="metric-box" title="Current Grid Draw vs Transformer Capacity">
+          <span class="metric-label">GRID LOAD</span>
+          <div class="grid-meter-wrap">
+            <span id="ui-grid-text" class="metric-value">0 / 100 kW</span>
+            <div class="meter-track" aria-hidden="true">
+              <div id="ui-grid-bar" class="meter-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-box" title="Battery Energy Storage System">
+          <span class="metric-label">BESS</span>
+          <span id="ui-bess" class="metric-value">0 kWh</span>
+        </div>
+
+        <div class="metric-box" title="Station Rating">
+          <span class="metric-label">RATING</span>
+          <span id="ui-rating" class="metric-value">4.2 ★</span>
+        </div>
+
+        <div class="metric-box" title="In-game Clock and Tariff Period">
+          <span id="ui-clock" class="metric-label">08:00 • NORMAL</span>
+          <span id="ui-tariff-cost" class="metric-value">PLN Rp 1,450/kWh</span>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <div class="speed-group" role="group" aria-label="Simulation speed">
+          <button type="button" class="btn-tycoon speed-btn" data-speed="0" aria-pressed="false">Pause</button>
+          <button type="button" class="btn-tycoon speed-btn active" data-speed="1" aria-pressed="true">1x</button>
+          <button type="button" class="btn-tycoon speed-btn" data-speed="2" aria-pressed="false">2x</button>
+          <button type="button" class="btn-tycoon speed-btn" data-speed="4" aria-pressed="false">4x</button>
+        </div>
+        <button type="button" id="btn-sites" class="btn-tycoon btn-accent" command="show-modal" commandfor="sites-dialog">Sites</button>
+        <button type="button" id="btn-sound" class="btn-tycoon" aria-pressed="true">SFX: On</button>
+        <button type="button" id="btn-help" class="btn-tycoon" command="show-modal" commandfor="help-dialog">?</button>
+      </div>
+    </header>
+
+    <!-- Main Isometric Canvas Stage -->
+    <main class="stage-wrap">
+      <canvas id="iso-canvas" aria-label="Isometric EV charging station map"></canvas>
+
+      <!-- Breaker Trip Alert Banner (only visible when grid trips) -->
+      <div id="breaker-alert" class="alert-banner" hidden role="alert">
+        <span class="alert-text">BREAKER TRIPPED: Grid draw exceeded transformer capacity!</span>
+        <button type="button" id="btn-reset-breaker" class="btn-tycoon btn-danger">Reset Breaker</button>
+      </div>
+
+      <!-- Queue & Live Ticker Pill -->
+      <div class="stage-overlay-tl">
+        <div class="ticker-card">
+          <span class="ticker-label">QUEUE</span>
+          <span id="ui-queue" class="ticker-val">0 / 4 waiting</span>
+        </div>
+        <div class="ticker-card">
+          <span class="ticker-label">PRICE</span>
+          <div class="price-control">
+            <button type="button" id="btn-price-down" class="btn-mini" aria-label="Decrease kWh price">-</button>
+            <span id="ui-sell-price" class="ticker-val">Rp 2,600/kWh</span>
+            <button type="button" id="btn-price-up" class="btn-mini" aria-label="Increase kWh price">+</button>
+          </div>
+        </div>
+        <button type="button" id="btn-idle-fee" class="ticker-card ticker-btn" aria-pressed="false" title="Charge extra fee to drivers who stay plugged in at 100%">
+          <span class="ticker-label">IDLE FEE</span>
+          <span id="ui-idle-fee" class="ticker-val">OFF</span>
+        </button>
+      </div>
+
+      <!-- Contextual Tile/Entity Inspector -->
+      <aside id="inspector-panel" class="inspector-panel" hidden aria-label="Selected tile inspector">
+        <div class="inspector-header">
+          <h2 id="insp-title">Bay #1</h2>
+          <button type="button" id="btn-insp-close" class="btn-mini" aria-label="Close inspector">X</button>
+        </div>
+        <div id="insp-body" class="inspector-body"></div>
+        <div id="insp-actions" class="inspector-actions"></div>
+      </aside>
+
+      <!-- Event Log Toast -->
+      <div id="event-toast" class="event-toast" aria-live="polite"></div>
+    </main>
+
+    <!-- Bottom Tycoon Build & Tools Dock -->
+    <footer class="hud-bottom" aria-label="Build and operations toolbar">
+      <div class="cat-tabs" role="tablist" aria-label="Build categories">
+        <button type="button" class="cat-tab active" data-cat="chargers" role="tab" aria-selected="true">Chargers</button>
+        <button type="button" class="cat-tab" data-cat="pitstop" role="tab" aria-selected="false">Pitstop</button>
+        <button type="button" class="cat-tab" data-cat="grid" role="tab" aria-selected="false">Grid & Solar</button>
+        <button type="button" class="cat-tab" data-cat="decor" role="tab" aria-selected="false">Paths & Decor</button>
+        <button type="button" class="cat-tab" data-cat="tools" role="tab" aria-selected="false">Tools</button>
+      </div>
+      <div id="build-palette" class="build-palette" role="tabpanel"></div>
+    </footer>
+  </div>
+
+  <!-- Offline Progress / Welcome Modal -->
+  <dialog id="offline-dialog" class="tycoon-dialog" aria-labelledby="offline-title">
+    <div class="dialog-head">
+      <h2 id="offline-title">Station Shift Report</h2>
+    </div>
+    <div id="offline-body" class="dialog-body"></div>
+    <form method="dialog" class="dialog-foot">
+      <button type="submit" class="btn-tycoon btn-accent" autofocus>Collect & Resume</button>
+    </form>
+  </dialog>
+
+  <!-- Sites Expansion & Save Modal -->
+  <dialog id="sites-dialog" class="tycoon-dialog" aria-labelledby="sites-title">
+    <div class="dialog-head">
+      <h2 id="sites-title">Station Sites & Management</h2>
+    </div>
+    <div id="sites-body" class="dialog-body"></div>
+    <form method="dialog" class="dialog-foot">
+      <button type="button" id="btn-reset-save" class="btn-tycoon btn-danger">Reset Save</button>
+      <button type="submit" class="btn-tycoon" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <!-- Quick Guide Modal -->
+  <dialog id="help-dialog" class="tycoon-dialog" aria-labelledby="help-title">
+    <div class="dialog-head">
+      <h2 id="help-title">VoltYard Operations Guide</h2>
+    </div>
+    <div class="dialog-body">
+      <p><strong>1. Place Chargers & Paths:</strong> Select a charger from the bottom dock and click any grass or paved tile next to the driveway. Drivers walk from bays to kiosks along stone paths.</p>
+      <p><strong>2. Watch Grid Load:</strong> Every active charger draws kW. Exceeding your transformer trips the breaker. Upgrade your transformer or build Solar + BESS to shave peak PLN tariffs (17:00-22:00).</p>
+      <p><strong>3. Handle Friction:</strong> Click bays with <strong>100% IDLE</strong> drivers to nudge them out (or turn on Idle Fees), and repair worn connectors before luxury EVs leave bad reviews.</p>
+      <p><strong>4. Camera Controls:</strong> Drag on the map to pan, or use mouse wheel / pinch to zoom. Click any tile to inspect or upgrade.</p>
+    </div>
+    <form method="dialog" class="dialog-foot">
+      <button type="submit" class="btn-tycoon btn-accent" autofocus>Got It</button>
+    </form>
+  </dialog>
+
+  <script defer src="../ads.js"></script>
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+  <script>(function(s){s.dataset.zone='12435670',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+</body>
+</html>

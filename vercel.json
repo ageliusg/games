@@ -12,6 +12,8 @@
     { "source": "/football-manager", "destination": "/football-manager/football-manager.html", "permanent": false },
     { "source": "/football-manager/", "destination": "/football-manager/football-manager.html", "permanent": false },
     { "source": "/apex-sim", "destination": "/apex-sim/apex-sim.html", "permanent": false },
-    { "source": "/apex-sim/", "destination": "/apex-sim/apex-sim.html", "permanent": false }
+    { "source": "/apex-sim/", "destination": "/apex-sim/apex-sim.html", "permanent": false },
+    { "source": "/ev-hub", "destination": "/ev-hub/ev-hub.html", "permanent": false },
+    { "source": "/ev-hub/", "destination": "/ev-hub/ev-hub.html", "permanent": false }
   ]
 }

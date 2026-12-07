@@ -953,6 +953,42 @@
         </div>
       </article>
 
+      <!-- CABINET 6: VOLTYARD EV HUB -->
+      <article class="arcade-card"
+               data-cat="simulation strategy"
+               data-keywords="voltyard ev hub charging tycoon isometric simulator grid solar bess kopi kiosk"
+               style="--cabinet-border: #eab308; --cabinet-glow: rgba(234, 179, 8, 0.45);">
+
+        <div class="cabinet-marquee">
+          <span class="marquee-slot-badge" style="color: #eab308; text-shadow: 0 0 8px #eab308;">SLOT 06 // VOLTYARD</span>
+          <span class="marquee-icon-box" style="text-shadow: 0 0 12px #eab308;">⚡</span>
+        </div>
+
+        <div class="cabinet-body">
+          <div class="cabinet-genre" style="color: #eab308;">ISOMETRIC EV HUB TYCOON</div>
+          <h2 class="cabinet-title">VoltYard: EV Hub</h2>
+          <p class="cabinet-desc">
+            Sunlit isometric EV charging station tycoon. Balance 7kW-180kW bays against transformer limits, shave peak PLN tariffs with Solar + BESS, clear bay-hogging drivers, and monetize dwell time with kiosks.
+          </p>
+
+          <div class="cartridge-specs">
+            <span class="spec-pill" style="border-color: #854d0e;">ISOMETRIC 2.5D</span>
+            <span class="spec-pill" style="border-color: #854d0e;">GRID &amp; BESS</span>
+            <span class="spec-pill" style="border-color: #854d0e;">OFFLINE SIM</span>
+            <span class="spec-pill" style="border-color: #854d0e;">MULTI-SITE</span>
+          </div>
+        </div>
+
+        <div class="cabinet-footer">
+          <div class="coin-slot-tag">
+            <span>🪙</span> 1 COIN = 1 PLAY
+          </div>
+          <a href="ev-hub/ev-hub.html" class="btn-coin-start" style="background: linear-gradient(180deg, #eab308, #854d0e); box-shadow: 0 4px 0 #000, 0 0 14px rgba(234, 179, 8, 0.6);">
+            START 1P [6] <span>▶</span>
+          </a>
+        </div>
+      </article>
+
       <!-- NO CARTRIDGES FOUND -->
       <div id="noCartridges" class="no-cartridges">
         <div>[!] NO CARTRIDGES MATCHED QUERY</div>
@@ -1230,6 +1266,9 @@
       } else if (e.key === '5') {
         retroAudio.playCoin();
         window.location.href = 'apex-sim/apex-sim.html';
+      } else if (e.key === '6') {
+        retroAudio.playCoin();
+        window.location.href = 'ev-hub/ev-hub.html';
       } else if (e.key === 'c' || e.key === 'C') {
         crtToggleBtn.click();
       } else if (e.key === 'm' || e.key === 'M') {
