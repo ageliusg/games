@@ -917,6 +917,42 @@
         </div>
       </article>
 
+      <!-- CABINET 5: APEX SIM -->
+      <article class="arcade-card"
+               data-cat="simulation racing"
+               data-keywords="apex sim racing 3d webgl threejs cars gear ratios tire wear fuel pit stop upgrades skills ai"
+               style="--cabinet-border: #f97316; --cabinet-glow: rgba(249, 115, 22, 0.45);">
+        
+        <div class="cabinet-marquee">
+          <span class="marquee-slot-badge" style="color: #f97316; text-shadow: 0 0 8px #f97316;">SLOT 05 // APEX SIM</span>
+          <span class="marquee-icon-box" style="text-shadow: 0 0 12px #f97316;">🏎️</span>
+        </div>
+
+        <div class="cabinet-body">
+          <div class="cabinet-genre" style="color: #f97316;">3D TELEMETRY RACING SIMULATOR</div>
+          <h2 class="cabinet-title">Apex Sim: 3D Racing</h2>
+          <p class="cabinet-desc">
+            3D WebGL racing simulator with manual 6-speed gear ratio tuning, tire temperature and wear modeling, fuel burn, pit stops, AI grid battles, and level-gated car upgrades and driver skills.
+          </p>
+
+          <div class="cartridge-specs">
+            <span class="spec-pill" style="border-color: #7c2d12;">3D WEBGL</span>
+            <span class="spec-pill" style="border-color: #7c2d12;">GEAR TUNING</span>
+            <span class="spec-pill" style="border-color: #7c2d12;">TIRE &amp; FUEL</span>
+            <span class="spec-pill" style="border-color: #7c2d12;">AI GRID</span>
+          </div>
+        </div>
+
+        <div class="cabinet-footer">
+          <div class="coin-slot-tag">
+            <span>🪙</span> 1 COIN = 1 PLAY
+          </div>
+          <a href="apex-sim/apex-sim.html" class="btn-coin-start" style="background: linear-gradient(180deg, #f97316, #9a3412); box-shadow: 0 4px 0 #000, 0 0 14px rgba(249, 115, 22, 0.6);">
+            START 1P [5] <span>▶</span>
+          </a>
+        </div>
+      </article>
+
       <!-- NO CARTRIDGES FOUND -->
       <div id="noCartridges" class="no-cartridges">
         <div>[!] NO CARTRIDGES MATCHED QUERY</div>
@@ -1191,6 +1227,9 @@
       } else if (e.key === '4') {
         retroAudio.playCoin();
         window.location.href = 'football-manager/football-manager.html';
+      } else if (e.key === '5') {
+        retroAudio.playCoin();
+        window.location.href = 'apex-sim/apex-sim.html';
       } else if (e.key === 'c' || e.key === 'C') {
         crtToggleBtn.click();
       } else if (e.key === 'm' || e.key === 'M') {

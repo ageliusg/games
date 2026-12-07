@@ -10,6 +10,8 @@
     { "source": "/lifelines", "destination": "/lifelines/lifelines.html", "permanent": false },
     { "source": "/lifelines/", "destination": "/lifelines/lifelines.html", "permanent": false },
     { "source": "/football-manager", "destination": "/football-manager/football-manager.html", "permanent": false },
-    { "source": "/football-manager/", "destination": "/football-manager/football-manager.html", "permanent": false }
+    { "source": "/football-manager/", "destination": "/football-manager/football-manager.html", "permanent": false },
+    { "source": "/apex-sim", "destination": "/apex-sim/apex-sim.html", "permanent": false },
+    { "source": "/apex-sim/", "destination": "/apex-sim/apex-sim.html", "permanent": false }
   ]
 }

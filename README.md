@@ -38,6 +38,7 @@ open lifelines/lifelines.html
 | **Playlog Grid: DOOH Dispatcher** | [`playlog-grid/`](file:///Users/ageliusg/Desktop/Antigravity/Games/playlog-grid/playlog-grid.html) | Network telemetry & dispatch casual simulation inspired by *Mini Metro*. Fulfill screen demands, route video packets, resolve firmware incidents, and choose shift upgrades. |
 | **Overdrive: Block Clearer** | [`overdrive/`](file:///Users/ageliusg/Desktop/Antigravity/Games/overdrive/overdrive.html) | Kinetic 8x8 spatial polyomino block puzzle featuring dual-axis clears, screen shake, explosion particles, and harmonic synthesizer chords. |
 | **LifeLines: The +Age Simulator** | [`lifelines/`](file:///Users/ageliusg/Desktop/Antigravity/Games/lifelines/lifelines.html) | Text-based life simulation engine with a central "+ Age" button, dynamic vitals, career ladders, relationships, real estate, stocks, prison breaks, ribbons, and generational dynasties. |
+| **Apex Sim: 3D Racing** | [`apex-sim/`](file:///Users/ageliusg/Desktop/Antigravity/Games/apex-sim/apex-sim.html) | 3D WebGL (Three.js) racing simulator with manual 6-speed gear ratio tuning, tire temperature and wear modeling, fuel burn, pit stops, AI grid competitors, level-gated car upgrades, and driver skills. |
 
 ---
 
