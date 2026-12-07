@@ -75,7 +75,7 @@
         <button type="button" id="btn-reset-breaker" class="btn-tycoon btn-danger">Reset Breaker</button>
       </div>
 
-      <!-- Queue & Live Ticker Pill -->
+      <!-- Queue, Pricing, Mission & Quick Ops -->
       <div class="stage-overlay-tl">
         <div class="ticker-card">
           <span class="ticker-label">QUEUE</span>
@@ -85,7 +85,7 @@
           <span class="ticker-label">PRICE</span>
           <div class="price-control">
             <button type="button" id="btn-price-down" class="btn-mini" aria-label="Decrease kWh price">-</button>
-            <span id="ui-sell-price" class="ticker-val">Rp 2,600/kWh</span>
+            <span id="ui-sell-price" class="ticker-val">Rp 2,800/kWh</span>
             <button type="button" id="btn-price-up" class="btn-mini" aria-label="Increase kWh price">+</button>
           </div>
         </div>
@@ -93,6 +93,31 @@
           <span class="ticker-label">IDLE FEE</span>
           <span id="ui-idle-fee" class="ticker-val">OFF</span>
         </button>
+        <button type="button" id="btn-quick-ops" class="ticker-card ticker-btn btn-ops" title="Nudge all idle cars and repair all faults in one click">
+          <span class="ticker-label">QUICK OPS</span>
+          <span id="ui-quick-ops" class="ticker-val">All Clear</span>
+        </button>
+      </div>
+
+      <!-- Active Mission Tracker -->
+      <div id="mission-card" class="mission-card" aria-live="polite">
+        <span class="mission-tag">MISSION</span>
+        <span id="ui-mission-text" class="mission-text">Serve 5 EV Sessions (0/5)</span>
+        <span id="ui-mission-reward" class="mission-reward">+Rp 4,000,000</span>
+      </div>
+
+      <!-- Dynamic Event Banner -->
+      <div id="event-banner" class="event-banner" hidden aria-live="polite">
+        <span id="ui-event-name" class="event-name">OJOL CONVOY</span>
+        <span id="ui-event-desc" class="event-desc">2x Ojol arrivals!</span>
+        <span id="ui-event-timer" class="event-timer">25s</span>
+      </div>
+
+      <!-- Camera Controls (Bottom Right of Stage) -->
+      <div class="cam-controls" aria-label="Map camera controls">
+        <button type="button" id="btn-zoom-in" class="btn-tycoon" title="Zoom In">+</button>
+        <button type="button" id="btn-zoom-out" class="btn-tycoon" title="Zoom Out">-</button>
+        <button type="button" id="btn-cam-center" class="btn-tycoon" title="Center Map">Center</button>
       </div>
 
       <!-- Contextual Tile/Entity Inspector -->
@@ -116,6 +141,7 @@
         <button type="button" class="cat-tab" data-cat="pitstop" role="tab" aria-selected="false">Pitstop</button>
         <button type="button" class="cat-tab" data-cat="grid" role="tab" aria-selected="false">Grid & Solar</button>
         <button type="button" class="cat-tab" data-cat="decor" role="tab" aria-selected="false">Paths & Decor</button>
+        <button type="button" class="cat-tab" data-cat="staff" role="tab" aria-selected="false">Staff</button>
         <button type="button" class="cat-tab" data-cat="tools" role="tab" aria-selected="false">Tools</button>
       </div>
       <div id="build-palette" class="build-palette" role="tabpanel"></div>

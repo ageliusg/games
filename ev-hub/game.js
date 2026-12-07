@@ -1,7 +1,7 @@
 (function () {
   const D = window.VOLTYARD_DATA;
   const SFX = window.VOLTYARD_AUDIO;
-  const SAVE_KEY = 'voltyard_save_v1';
+  const SAVE_KEY = 'voltyard_save_v2';
 
   const canvas = document.getElementById('iso-canvas');
   const ctx = canvas.getContext('2d');
@@ -17,6 +17,14 @@
   const uiQueue = document.getElementById('ui-queue');
   const uiSellPrice = document.getElementById('ui-sell-price');
   const uiIdleFee = document.getElementById('ui-idle-fee');
+  const uiQuickOps = document.getElementById('ui-quick-ops');
+  const uiMissionText = document.getElementById('ui-mission-text');
+  const uiMissionReward = document.getElementById('ui-mission-reward');
+  const missionCard = document.getElementById('mission-card');
+  const eventBanner = document.getElementById('event-banner');
+  const uiEventName = document.getElementById('ui-event-name');
+  const uiEventDesc = document.getElementById('ui-event-desc');
+  const uiEventTimer = document.getElementById('ui-event-timer');
   const siteBadge = document.getElementById('site-badge');
   const breakerAlert = document.getElementById('breaker-alert');
   const inspPanel = document.getElementById('inspector-panel');
@@ -33,7 +41,7 @@
 
   // Runtime UI state
   let activeCategory = 'chargers';
-  let selectedTool = 'inspect'; // building id or tool id
+  let selectedTool = 'inspect';
   let simSpeed = 1;
   let hoveredTile = null;
   let selectedTile = null;
@@ -53,8 +61,11 @@
   // Floating popups & animated entities
   const popups = [];
   const pedestrians = [];
-  let spawnTimer = 1.5;
+  let spawnTimer = 0.8;
   let overloadTimer = 0;
+  let breakerRecoverTimer = 0;
+  let nextEventTimer = 22;
+  let activeEvent = null; // { ...eventDef, remaining }
 
   // Game State
   let state = createInitialState('neighborhood');
@@ -70,16 +81,17 @@
           y,
           ground: y === 0 ? 'road' : 'grass',
           building: null,
+          level: 1,
           health: 100,
           broken: false,
-          occupant: null, // { driverId, label, kind, color, kwhNeed, kwhDone, state: 'driving'|'charging'|'idle'|'leaving', idleTime, vx, vy }
+          occupant: null,
           revenueTotal: 0
         });
       }
       grid.push(row);
     }
 
-    // Starter layout inspired by classic tycoon lots
+    // Starter layout
     grid[1][2].ground = 'stone_path';
     grid[1][3].ground = 'stone_path';
     grid[1][4].ground = 'stone_path';
@@ -99,14 +111,16 @@
 
     return {
       siteId: site.id,
-      cash: 25000000,
+      cash: 35000000,
       rating: 4.2,
-      gameMinutes: 8 * 60, // 08:00
-      sellPrice: 2600,
+      gameMinutes: 8 * 60,
+      sellPrice: 2800,
       idleFeeEnabled: false,
       bessStored: 0,
       breakerTripped: false,
       queue: [],
+      staff: [],
+      completedMissions: [],
       stats: {
         kwhDelivered: 0,
         sessionsCompleted: 0,
@@ -125,6 +139,7 @@
       tile.ground = id;
     } else {
       tile.building = id;
+      tile.level = 1;
       tile.health = 100;
       tile.broken = false;
     }
@@ -135,11 +150,29 @@
     return sign + 'Rp ' + Math.round(Math.abs(n)).toLocaleString('en-US');
   }
 
+  function hasStaff(id) {
+    return Array.isArray(state.staff) && state.staff.includes(id);
+  }
+
+  function getLevelMult(tile) {
+    const lvl = tile.level || 1;
+    return lvl === 3 ? 2.0 : lvl === 2 ? 1.45 : 1.0;
+  }
+
+  function getUpgradeCost(tile) {
+    const def = D.BUILDINGS[tile.building];
+    if (!def) return 0;
+    const lvl = tile.level || 1;
+    if (lvl === 1) return Math.round(def.cost * 0.65);
+    if (lvl === 2) return Math.round(def.cost * 1.3);
+    return 0;
+  }
+
   function showToast(msg) {
     eventToast.textContent = msg;
     eventToast.classList.add('visible');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => eventToast.classList.remove('visible'), 2600);
+    toastTimer = setTimeout(() => eventToast.classList.remove('visible'), 2800);
   }
 
   function addPopup(gx, gy, text, color = '#fef08a') {
@@ -227,6 +260,52 @@
     };
   }
 
+  // Missions Progression
+  function evaluateMissions() {
+    if (!Array.isArray(state.completedMissions)) state.completedMissions = [];
+    const current = D.MISSIONS.find((m) => !state.completedMissions.includes(m.id));
+    if (!current) {
+      missionCard.hidden = true;
+      return;
+    }
+    missionCard.hidden = false;
+
+    let progress = 0;
+    if (current.type === 'sessions') {
+      progress = state.stats.sessionsCompleted;
+    } else if (current.type === 'hasBuilding') {
+      for (let y = 0; y < D.GRID_SIZE; y++) {
+        for (let x = 0; x < D.GRID_SIZE; x++) {
+          if (state.grid[y][x].building === current.building) progress++;
+        }
+      }
+    } else if (current.type === 'maxLevel') {
+      for (let y = 0; y < D.GRID_SIZE; y++) {
+        for (let x = 0; x < D.GRID_SIZE; x++) {
+          const t = state.grid[y][x];
+          if (t.building && (t.level || 1) > progress) progress = t.level || 1;
+        }
+      }
+    } else if (current.type === 'staffCount') {
+      progress = (state.staff || []).length;
+    } else if (current.type === 'site') {
+      progress = state.unlockedSites.includes(current.site) ? 1 : 0;
+    }
+
+    if (progress >= current.target) {
+      state.completedMissions.push(current.id);
+      state.cash += current.rewardCash;
+      adjustRating(current.rewardRating);
+      SFX.playCoin();
+      showToast(`Mission Complete: ${current.title} (+${formatRp(current.rewardCash)})`);
+      evaluateMissions();
+      return;
+    }
+
+    uiMissionText.textContent = `${current.title} (${Math.min(progress, current.target)}/${current.target})`;
+    uiMissionReward.textContent = `+${formatRp(current.rewardCash)}`;
+  }
+
   // Save & Offline Progression
   function saveGame() {
     state.lastRealMs = Date.now();
@@ -242,6 +321,8 @@
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.grid) return false;
       state = parsed;
+      if (!Array.isArray(state.staff)) state.staff = [];
+      if (!Array.isArray(state.completedMissions)) state.completedMissions = [];
       applyOfflineProgress();
       return true;
     } catch (_) {
@@ -258,12 +339,11 @@
     const workingChargers = m.chargers.filter((c) => !c.broken).length;
     if (workingChargers === 0) return;
 
-    // Conservative offline simulation: ~45% utilization across working bays
-    const gameHoursElapsed = elapsedSec / 30; // 30 real sec = 1 game hour at 1x
-    const avgKwhPerBayHr = 24;
-    const kwh = workingChargers * avgKwhPerBayHr * 0.45 * gameHoursElapsed;
-    const marginPerKwh = Math.max(200, state.sellPrice - D.PLN_NORMAL_COST);
-    const amenityBonus = m.amenities.length * 14000 * gameHoursElapsed;
+    const gameHoursElapsed = elapsedSec / 30;
+    const avgKwhPerBayHr = 34;
+    const kwh = workingChargers * avgKwhPerBayHr * 0.55 * gameHoursElapsed;
+    const marginPerKwh = Math.max(400, state.sellPrice - D.PLN_NORMAL_COST);
+    const amenityBonus = m.amenities.length * 22000 * gameHoursElapsed;
     const rentCost = getSite().rentPerHour * gameHoursElapsed;
     const netEarned = Math.max(0, Math.round(kwh * marginPerKwh + amenityBonus - rentCost));
 
@@ -286,18 +366,34 @@
     if (simSpeed === 0) return;
     const effDt = dt * simSpeed;
 
-    // 1 real sec at 1x = 2 game minutes (30s = 1 game hour)
     const prevHour = Math.floor(state.gameMinutes / 60) % 24;
-    state.gameMinutes += effDt * 2;
+    state.gameMinutes += effDt * 2.5;
     if (state.gameMinutes >= 24 * 60) state.gameMinutes -= 24 * 60;
     const currHour = Math.floor(state.gameMinutes / 60) % 24;
 
     const metrics = computeSiteMetrics();
-    const gameHoursDelta = (effDt * 2) / 60;
+    const gameHoursDelta = (effDt * 2.5) / 60;
 
-    // Hourly site rent
     if (currHour !== prevHour) {
       state.cash -= getSite().rentPerHour;
+    }
+
+    // Dynamic Surge Events
+    if (activeEvent) {
+      activeEvent.remaining -= effDt;
+      if (activeEvent.remaining <= 0) {
+        showToast(`${activeEvent.name} ended.`);
+        activeEvent = null;
+      }
+    } else {
+      nextEventTimer -= effDt;
+      if (nextEventTimer <= 0) {
+        const evt = D.EVENTS[Math.floor(Math.random() * D.EVENTS.length)];
+        activeEvent = { ...evt, remaining: evt.duration };
+        nextEventTimer = 34 + Math.random() * 18;
+        SFX.playCoin();
+        showToast(`Event Started: ${evt.name}!`);
+      }
     }
 
     // BESS charge/discharge
@@ -311,31 +407,40 @@
       }
     }
 
-    // Grid overload check
+    // Grid overload & auto-recovery
     const effectiveGridDraw = metrics.isPeak && state.bessStored > 0
-      ? Math.max(0, metrics.netGridDraw - 40)
+      ? Math.max(0, metrics.netGridDraw - 50)
       : metrics.netGridDraw;
 
-    if (!state.breakerTripped && effectiveGridDraw > metrics.gridCapacity) {
+    if (state.breakerTripped) {
+      breakerRecoverTimer += effDt;
+      const recoverAt = hasStaff('technician') ? 1.5 : 6.0;
+      if (breakerRecoverTimer >= recoverAt) {
+        state.breakerTripped = false;
+        breakerRecoverTimer = 0;
+        showToast(hasStaff('technician') ? 'Technician reset the breaker!' : 'Breaker auto-reset.');
+      }
+    } else if (effectiveGridDraw > metrics.gridCapacity) {
       overloadTimer += effDt;
-      if (overloadTimer >= 3.0) {
+      if (overloadTimer >= 3.5) {
         state.breakerTripped = true;
         overloadTimer = 0;
+        breakerRecoverTimer = 0;
         SFX.playAlert();
-        showToast('Breaker tripped! Reset breaker or add Transformer.');
+        showToast('Breaker tripped! Auto-resetting or click Reset.');
       }
     } else {
       overloadTimer = Math.max(0, overloadTimer - effDt);
     }
 
-    // Spawn incoming drivers
+    // Spawn incoming drivers (punchier cadence)
     spawnTimer -= effDt;
     if (spawnTimer <= 0) {
-      const hour = currHour;
-      const rushMult = (hour >= 7 && hour <= 10) || (hour >= 16 && hour <= 20) ? 1.55 : 0.9;
+      const rushMult = (currHour >= 7 && currHour <= 10) || (currHour >= 16 && currHour <= 20) ? 1.5 : 1.0;
       const siteMult = getSite().trafficMult;
-      const appealMult = 1 + Math.min(0.8, metrics.appeal * 0.03);
-      spawnTimer = Math.max(1.2, 4.8 / (rushMult * siteMult * appealMult));
+      const appealMult = 1 + Math.min(1.0, metrics.appeal * 0.04);
+      const evtMult = activeEvent && activeEvent.trafficMult ? activeEvent.trafficMult : 1.0;
+      spawnTimer = Math.max(0.85, 3.2 / (rushMult * siteMult * appealMult * evtMult));
       trySpawnDriver(metrics);
     }
 
@@ -350,21 +455,32 @@
           state.queue.splice(i, 1);
         } else if (qDriver.wait <= 0) {
           state.queue.splice(i, 1);
-          adjustRating(-0.04);
-          showToast(`${qDriver.label} left queue (wait too long)`);
+          adjustRating(-0.02);
         }
       }
     }
 
     // Update occupied bays
     for (const bay of metrics.chargers) {
+      // Technician auto-repair
+      if (bay.broken && hasStaff('technician')) {
+        bay.repairTimer = (bay.repairTimer || 0) + effDt;
+        if (bay.repairTimer >= 2.2) {
+          bay.broken = false;
+          bay.health = 100;
+          bay.repairTimer = 0;
+          addPopup(bay.x, bay.y, 'Tech Fixed!', '#93c5fd');
+        }
+      }
+
       const occ = bay.occupant;
       if (!occ) continue;
       const def = D.BUILDINGS[bay.building];
+      const lvlMult = getLevelMult(bay);
 
       if (occ.state === 'driving') {
-        occ.vx += (bay.x - occ.vx) * Math.min(1, effDt * 2.5);
-        occ.vy += (bay.y - occ.vy) * Math.min(1, effDt * 2.5);
+        occ.vx += (bay.x - occ.vx) * Math.min(1, effDt * 3.0);
+        occ.vy += (bay.y - occ.vy) * Math.min(1, effDt * 3.0);
         if (Math.hypot(bay.x - occ.vx, bay.y - occ.vy) < 0.08) {
           occ.vx = bay.x;
           occ.vy = bay.y;
@@ -374,27 +490,29 @@
       } else if (occ.state === 'charging') {
         if (state.breakerTripped || bay.broken) continue;
 
-        const throttle = effectiveGridDraw > metrics.gridCapacity * 0.9 ? 0.65 : 1;
-        const kwhStep = def.speed * throttle * gameHoursDelta;
+        const throttle = effectiveGridDraw > metrics.gridCapacity * 0.92 ? 0.72 : 1;
+        const kwhStep = def.speed * lvlMult * throttle * gameHoursDelta;
         const actualKwh = Math.min(occ.kwhNeed - occ.kwhDone, kwhStep);
         occ.kwhDone += actualKwh;
 
-        // Financial settlement per tick
         const solarShare = metrics.activeDraw > 0 ? Math.min(1, metrics.solarGen / metrics.activeDraw) : 0;
-        const bessDiscount = (metrics.isPeak && state.bessStored > 0) ? 0.45 : 0;
+        const bessDiscount = (metrics.isPeak && state.bessStored > 0) ? 0.5 : 0;
         const unitCost = metrics.plnCost * (1 - solarShare) * (1 - bessDiscount);
-        const tickProfit = actualKwh * (state.sellPrice - unitCost);
-        state.cash += tickProfit;
-        bay.revenueTotal += actualKwh * state.sellPrice;
-        state.stats.kwhDelivered += actualKwh;
-        state.stats.totalRevenue += actualKwh * state.sellPrice;
+        const evtPriceMult = (activeEvent && activeEvent.priceMult && occ.driverId === 'luxury') ? activeEvent.priceMult : 1.0;
+        const effectiveSell = state.sellPrice * evtPriceMult;
+        const tickProfit = actualKwh * (effectiveSell - unitCost);
 
-        // Wear & tear
-        bay.health = Math.max(0, bay.health - def.wearRate * gameHoursDelta * 4);
+        state.cash += tickProfit;
+        bay.revenueTotal += actualKwh * effectiveSell;
+        state.stats.kwhDelivered += actualKwh;
+        state.stats.totalRevenue += actualKwh * effectiveSell;
+
+        bay.health = Math.max(0, bay.health - def.wearRate * gameHoursDelta * 3);
         if (bay.health <= 0 && !bay.broken) {
           bay.broken = true;
+          bay.repairTimer = 0;
           SFX.playAlert();
-          adjustRating(occ.prefersFast ? -0.15 : -0.07);
+          adjustRating(-0.04);
           showToast(`${def.name} at (${bay.x},${bay.y}) faulted!`);
         }
 
@@ -402,44 +520,50 @@
           occ.kwhDone = occ.kwhNeed;
           state.stats.sessionsCompleted += 1;
           SFX.playCoin();
-          const earned = Math.round(occ.kwhNeed * state.sellPrice);
+
+          let bonus = 0;
+          if (activeEvent && activeEvent.bonusPerSession && occ.kind === '2w') {
+            bonus = activeEvent.bonusPerSession;
+            state.cash += bonus;
+          }
+          const earned = Math.round(occ.kwhNeed * effectiveSell + bonus);
           addPopup(bay.x, bay.y, `+${formatRp(earned)}`, '#86efac');
 
-          // 35% chance driver bay-hogs unless it's 2W swap
-          if (occ.kind === '4w' && Math.random() < 0.35) {
+          if (occ.kind === '4w' && Math.random() < 0.18) {
             occ.state = 'idle';
             occ.idleTime = 0;
           } else {
             occ.state = 'leaving';
-            adjustRating(throttle < 1 ? -0.02 : 0.02);
+            adjustRating(0.02);
           }
         }
       } else if (occ.state === 'idle') {
         occ.idleTime += effDt;
-        if (state.idleFeeEnabled && occ.idleTime > 4) {
-          // Automated idle fee kicks them out and charges Rp 15,000
-          state.cash += 15000;
-          addPopup(bay.x, bay.y, '+Rp 15k Idle Fee', '#fde047');
-          adjustRating(-0.02);
+        if (hasStaff('valet') && occ.idleTime > 1.2) {
+          addPopup(bay.x, bay.y, 'Valet Cleared', '#93c5fd');
+          occ.state = 'leaving';
+        } else if (state.idleFeeEnabled && occ.idleTime > 3.5) {
+          state.cash += 20000;
+          addPopup(bay.x, bay.y, '+Rp 20k Idle Fee', '#fde047');
           occ.state = 'leaving';
         }
       } else if (occ.state === 'leaving') {
-        occ.vy += (0 - occ.vy) * Math.min(1, effDt * 2.5);
-        occ.vx += (D.GRID_SIZE - occ.vx) * Math.min(1, effDt * 0.9);
+        occ.vy += (0 - occ.vy) * Math.min(1, effDt * 2.8);
+        occ.vx += (D.GRID_SIZE - occ.vx) * Math.min(1, effDt * 1.1);
         if (occ.vy < 0.25) {
           bay.occupant = null;
         }
       }
     }
 
-    // Update pedestrians walking to kiosks/benches
+    // Update pedestrians
     for (let i = pedestrians.length - 1; i >= 0; i--) {
       const p = pedestrians[i];
       p.timer -= effDt;
       const tx = p.phase === 'toAmenity' ? p.targetX : p.homeX;
       const ty = p.phase === 'toAmenity' ? p.targetY : p.homeY;
-      p.x += (tx - p.x) * Math.min(1, effDt * 2.2);
-      p.y += (ty - p.y) * Math.min(1, effDt * 2.2);
+      p.x += (tx - p.x) * Math.min(1, effDt * 2.6);
+      p.y += (ty - p.y) * Math.min(1, effDt * 2.6);
       if (Math.hypot(tx - p.x, ty - p.y) < 0.12) {
         if (p.phase === 'toAmenity') {
           if (!p.paid && p.revenue > 0) {
@@ -455,7 +579,6 @@
       }
     }
 
-    // Update floating popups
     for (let i = popups.length - 1; i >= 0; i--) {
       popups[i].life -= dt;
       if (popups[i].life <= 0) popups.splice(i, 1);
@@ -468,10 +591,19 @@
 
   function trySpawnDriver(metrics) {
     if (metrics.chargers.length === 0) return;
-    const tpl = D.DRIVER_TYPES[Math.floor(Math.random() * D.DRIVER_TYPES.length)];
-    if (state.sellPrice > tpl.maxPrice) {
-      if (Math.random() < 0.7) return; // Price too high for this archetype
+
+    let pool = D.DRIVER_TYPES;
+    if (activeEvent && activeEvent.forceKind) {
+      const filtered = D.DRIVER_TYPES.filter((d) => d.kind === activeEvent.forceKind);
+      if (filtered.length > 0 && Math.random() < 0.75) pool = filtered;
+    } else if (activeEvent && activeEvent.forceDriver) {
+      const filtered = D.DRIVER_TYPES.filter((d) => d.id === activeEvent.forceDriver);
+      if (filtered.length > 0 && Math.random() < 0.65) pool = filtered;
     }
+
+    const tpl = pool[Math.floor(Math.random() * pool.length)];
+    if (state.sellPrice > tpl.maxPrice && Math.random() < 0.5) return;
+
     const kwhNeed = tpl.kwhNeed[0] + Math.random() * (tpl.kwhNeed[1] - tpl.kwhNeed[0]);
     const driver = {
       driverId: tpl.id,
@@ -520,6 +652,11 @@
     if (amenities.length === 0 || Math.random() > occ.amenityChance) return;
     const target = amenities[Math.floor(Math.random() * amenities.length)];
     const def = D.BUILDINGS[target.building];
+    const lvlMult = getLevelMult(target);
+    const staffMult = hasStaff('barista') ? 1.5 : 1.0;
+    const evtMult = activeEvent && activeEvent.amenityMult ? activeEvent.amenityMult : 1.0;
+    const rev = Math.round((def.revenuePerVisit || 0) * lvlMult * staffMult * evtMult);
+
     pedestrians.push({
       x: bay.x,
       y: bay.y,
@@ -528,54 +665,54 @@
       targetX: target.x,
       targetY: target.y,
       color: occ.color,
-      revenue: def.revenuePerVisit || 0,
+      revenue: rev,
       paid: false,
       phase: 'toAmenity',
-      timer: 4.5
+      timer: 4.0
     });
   }
 
   // Rendering: Sunlit Isometric Tycoon Art
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Sky / backdrop
     ctx.fillStyle = '#4e8c2b';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Draw back-to-front (painter's algorithm)
     for (let y = 0; y < D.GRID_SIZE; y++) {
       for (let x = 0; x < D.GRID_SIZE; x++) {
-        const tile = state.grid[y][x];
-        drawGroundTile(tile);
+        drawGroundTile(state.grid[y][x]);
       }
     }
 
-    // Hover highlight
+    // Hover / placement ghost preview
     if (hoveredTile) {
       const t = state.grid[hoveredTile.y][hoveredTile.x];
-      drawTileOutline(t.x, t.y, '#fde047', 2.5);
+      const def = D.BUILDINGS[selectedTool];
+      let outlineColor = '#fde047';
+      if (def) {
+        const canPlace = t.ground !== 'road' && (def.isGround || !t.building) && state.cash >= def.cost;
+        outlineColor = canPlace ? '#4ade80' : '#ef4444';
+        const p = gridToScreen(t.x, t.y);
+        isoDiamond(p.x, p.y, D.TILE_W * cam.zoom, D.TILE_H * cam.zoom);
+        ctx.fillStyle = canPlace ? 'rgba(74, 222, 128, 0.28)' : 'rgba(239, 68, 68, 0.28)';
+        ctx.fill();
+      }
+      drawTileOutline(t.x, t.y, outlineColor, 2.5);
     }
+
     if (selectedTile) {
       drawTileOutline(selectedTile.x, selectedTile.y, '#ffffff', 2.5);
     }
 
-    // Draw structures, vehicles, and pedestrians in depth order
     for (let y = 0; y < D.GRID_SIZE; y++) {
       for (let x = 0; x < D.GRID_SIZE; x++) {
         const tile = state.grid[y][x];
-        if (tile.building) {
-          drawBuilding(tile);
-        }
-        if (tile.occupant) {
-          drawVehicle(tile.occupant, tile);
-        }
+        if (tile.building) drawBuilding(tile);
+        if (tile.occupant) drawVehicle(tile.occupant, tile);
       }
     }
 
-    for (const p of pedestrians) {
-      drawPedestrian(p);
-    }
+    for (const p of pedestrians) drawPedestrian(p);
 
     for (const pop of popups) {
       const pt = gridToScreen(pop.gx, pop.gy);
@@ -616,7 +753,6 @@
       ctx.strokeStyle = '#2d3138';
       ctx.lineWidth = 1;
       ctx.stroke();
-      // Dashed yellow lane line
       ctx.beginPath();
       ctx.strokeStyle = '#eab308';
       ctx.lineWidth = 1.5 * cam.zoom;
@@ -635,13 +771,11 @@
       ctx.strokeStyle = '#d93829';
       ctx.lineWidth = 2.5 * cam.zoom;
       ctx.stroke();
-      // Yellow kerb accent
       isoDiamond(p.x, p.y + 2 * cam.zoom, w * 0.84, h * 0.84);
       ctx.strokeStyle = '#f5c518';
       ctx.lineWidth = 1.5 * cam.zoom;
       ctx.stroke();
     } else {
-      // Sunlit grass
       ctx.fillStyle = checker ? '#67b438' : '#5ca830';
       ctx.fill();
       ctx.strokeStyle = '#4e9127';
@@ -661,7 +795,6 @@
   function drawIsoBox(cx, cy, w, h, height, topCol, leftCol, rightCol) {
     const hw = w / 2;
     const hh = h / 2;
-    // Top face
     ctx.beginPath();
     ctx.moveTo(cx, cy - height);
     ctx.lineTo(cx + hw, cy + hh - height);
@@ -674,7 +807,6 @@
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Left face
     ctx.beginPath();
     ctx.moveTo(cx - hw, cy + hh - height);
     ctx.lineTo(cx, cy + h - height);
@@ -685,7 +817,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Right face
     ctx.beginPath();
     ctx.moveTo(cx + hw, cy + hh - height);
     ctx.lineTo(cx, cy + h - height);
@@ -706,7 +837,6 @@
       drawIsoBox(p.x, p.y + 6 * z, 18 * z, 9 * z, 18 * z, '#4ade80', '#16a34a', '#15803d');
     } else if (id === 'dc_fast') {
       drawIsoBox(p.x, p.y + 4 * z, 28 * z, 14 * z, 26 * z, '#e2e8f0', '#38bdf8', '#0284c7');
-      // Canopy lip
       drawIsoBox(p.x, p.y - 16 * z, 42 * z, 21 * z, 5 * z, '#f8fafc', '#cbd5e1', '#94a3b8');
     } else if (id === 'dc_ultra') {
       drawIsoBox(p.x, p.y + 3 * z, 32 * z, 16 * z, 30 * z, '#f8fafc', '#ef4444', '#b91c1c');
@@ -714,7 +844,6 @@
     } else if (id === 'swap_locker') {
       drawIsoBox(p.x, p.y + 5 * z, 26 * z, 13 * z, 20 * z, '#fde047', '#eab308', '#ca8a04');
     } else if (id === 'kopi_kiosk') {
-      // Classic striped awning stall inspired by screenshot
       drawIsoBox(p.x, p.y + 4 * z, 36 * z, 18 * z, 16 * z, '#f5f5f4', '#d6d3d1', '#a8a29e');
       drawIsoBox(p.x, p.y - 10 * z, 40 * z, 20 * z, 7 * z, '#ef4444', '#ffffff', '#dc2626');
     } else if (id === 'car_wash') {
@@ -726,7 +855,6 @@
     } else if (id === 'transformer') {
       drawIsoBox(p.x, p.y + 4 * z, 34 * z, 17 * z, 24 * z, '#94a3b8', '#64748b', '#475569');
     } else if (id === 'palm_tree') {
-      // Trunk + sunlit fronds
       ctx.strokeStyle = '#78350f';
       ctx.lineWidth = 4 * z;
       ctx.beginPath();
@@ -764,7 +892,17 @@
       drawIsoBox(p.x, p.y - 3 * z, 14 * z, 7 * z, 16 * z, '#e2e8f0', '#94a3b8', '#64748b');
     }
 
-    // Broken / Fault Badge
+    // Level badge for upgraded bays/amenities
+    if ((tile.level || 1) > 1) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 2;
+      ctx.font = `800 ${Math.round(9.5 * z)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.strokeText(`Lv${tile.level}`, p.x + 16 * z, p.y - 6 * z);
+      ctx.fillText(`Lv${tile.level}`, p.x + 16 * z, p.y - 6 * z);
+    }
+
     if (tile.broken) {
       ctx.fillStyle = '#dc2626';
       ctx.beginPath();
@@ -784,40 +922,32 @@
     const baseX = p.x + 4 * z;
     const baseY = p.y + 13 * z;
 
-    // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
     ctx.beginPath();
     ctx.ellipse(baseX, baseY + (is2W ? 5 : 9) * z, (is2W ? 10 : 18) * z, (is2W ? 5 : 9) * z, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (is2W) {
-      // 2-Wheeler Ojol EV Scooter
-      // Rear & front wheels
       ctx.fillStyle = '#111827';
       ctx.beginPath();
       ctx.arc(baseX - 6 * z, baseY + 3 * z, 3.2 * z, 0, Math.PI * 2);
       ctx.arc(baseX + 6 * z, baseY + 6 * z, 3.2 * z, 0, Math.PI * 2);
       ctx.fill();
 
-      // Scooter body + Ojol green fairing
       drawIsoBox(baseX, baseY - 2 * z, 15 * z, 7.5 * z, 7 * z, '#22c55e', '#16a34a', '#15803d');
-      // Rear delivery box
       drawIsoBox(baseX - 4 * z, baseY - 8 * z, 8 * z, 4 * z, 5 * z, '#166534', '#14532d', '#052e16');
-      // Front shield + headlight
       drawIsoBox(baseX + 4 * z, baseY - 6 * z, 6 * z, 3 * z, 9 * z, '#4ade80', '#16a34a', '#15803d');
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
       ctx.arc(baseX + 6.5 * z, baseY - 3 * z, 1.6 * z, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // 4-Wheeler EV (Compact, Family SUV, Luxury VIP)
       const isSUV = occ.driverId === 'family';
       const isVIP = occ.driverId === 'luxury';
       const bodyW = (isVIP ? 32 : isSUV ? 30 : 26) * z;
       const bodyH = (isVIP ? 16 : isSUV ? 15 : 13) * z;
       const bodyHeight = (isSUV ? 9 : 7.5) * z;
 
-      // Lower chassis
       drawIsoBox(
         baseX,
         baseY,
@@ -829,7 +959,6 @@
         shadeHex(occ.color, -48)
       );
 
-      // Tires on visible front-left / front-right flanks
       ctx.fillStyle = '#111827';
       const wheelOffsets = [
         { wx: -bodyW * 0.24, wy: bodyH * 0.42 },
@@ -846,7 +975,6 @@
         ctx.fillStyle = '#111827';
       }
 
-      // Stepped-in cabin / greenhouse with glass windows
       const cabW = bodyW * (isSUV ? 0.68 : 0.58);
       const cabH = bodyH * (isSUV ? 0.68 : 0.58);
       const cabHeight = (isSUV ? 7.5 : 6) * z;
@@ -861,13 +989,11 @@
         '#38bdf8'
       );
 
-      // Headlights (front-right face) & taillights (rear-left)
       ctx.fillStyle = '#fef08a';
       ctx.fillRect(baseX + bodyW * 0.22, baseY + bodyH * 0.36 - 2 * z, 2.5 * z, 2 * z);
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(baseX - bodyW * 0.34, baseY + bodyH * 0.26 - 2 * z, 2.5 * z, 2 * z);
 
-      // Charging cable connecting to bay pedestal when charging
       if (occ.state === 'charging') {
         const bayScreen = gridToScreen(tile.x, tile.y);
         ctx.strokeStyle = '#0f172a';
@@ -882,7 +1008,6 @@
       }
     }
 
-    // Progress bar & vehicle tag when charging or idle
     if (occ.state === 'charging' || occ.state === 'idle') {
       const pct = Math.min(1, occ.kwhDone / occ.kwhNeed);
       const bw = 36 * z;
@@ -916,13 +1041,11 @@
     const px = p.x;
     const py = p.y + 14 * z;
 
-    // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
     ctx.beginPath();
     ctx.ellipse(px, py + 2 * z, 4.5 * z, 2.2 * z, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Legs (animated stride)
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 2.2 * z;
     ctx.beginPath();
@@ -932,7 +1055,6 @@
     ctx.lineTo(px + 2 * z + stride, py + 1 * z);
     ctx.stroke();
 
-    // Torso / Jacket
     ctx.fillStyle = ped.color;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1;
@@ -941,14 +1063,12 @@
     ctx.fill();
     ctx.stroke();
 
-    // Head
     ctx.fillStyle = '#fde68a';
     ctx.beginPath();
     ctx.arc(px, py - 14.5 * z - bob, 3.2 * z, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Hair / Ojol Helmet
     ctx.fillStyle = ped.color === '#16a34a' ? '#22c55e' : '#292524';
     ctx.beginPath();
     ctx.arc(px, py - 15.6 * z - bob, 3.2 * z, Math.PI, 0);
@@ -963,7 +1083,7 @@
     return `rgb(${r},${g},${b})`;
   }
 
-  // Tile Interaction (Build / Inspect / Repair / Demolish)
+  // Tile Interaction
   function handleTileClick(gx, gy) {
     const tile = state.grid[gy][gx];
 
@@ -976,8 +1096,8 @@
 
     if (selectedTool === 'repair') {
       if (tile.building && (tile.broken || tile.health < 95)) {
-        if (state.cash < 750000) return showToast('Need Rp 750,000 to repair.');
-        state.cash -= 750000;
+        if (state.cash < 350000) return showToast('Need Rp 350,000 to repair.');
+        state.cash -= 350000;
         tile.health = 100;
         tile.broken = false;
         SFX.playBuild();
@@ -991,9 +1111,10 @@
       if (tile.ground === 'road') return showToast('Cannot demolish main road.');
       if (tile.building) {
         const def = D.BUILDINGS[tile.building];
-        const refund = Math.round((def.cost || 0) * 0.5);
+        const refund = Math.round((def.cost || 0) * 0.7);
         state.cash += refund;
         tile.building = null;
+        tile.level = 1;
         tile.occupant = null;
         tile.broken = false;
         SFX.playBuild();
@@ -1005,10 +1126,18 @@
       return;
     }
 
-    // Place building or ground
     const def = D.BUILDINGS[selectedTool];
     if (!def) return;
     if (tile.ground === 'road') return showToast('Cannot build on the entry road.');
+
+    // Smart UX: clicking an already-occupied tile opens its inspector so you can upgrade/nudge it!
+    if (!def.isGround && tile.building) {
+      selectedTile = { x: gx, y: gy };
+      renderInspector(tile);
+      SFX.playClick();
+      return;
+    }
+
     if (state.cash < def.cost) return showToast(`Need ${formatRp(def.cost)}!`);
 
     if (def.isGround) {
@@ -1018,9 +1147,9 @@
       SFX.playBuild();
       addPopup(gx, gy, def.name, '#e2e8f0');
     } else {
-      if (tile.building) return showToast('Tile already occupied. Bulldoze first.');
       state.cash -= def.cost;
       tile.building = def.id;
+      tile.level = 1;
       tile.health = 100;
       tile.broken = false;
       tile.occupant = null;
@@ -1032,7 +1161,8 @@
   function renderInspector(tile) {
     inspPanel.hidden = false;
     const def = tile.building ? D.BUILDINGS[tile.building] : null;
-    inspTitle.textContent = def ? `${def.name} (${tile.x},${tile.y})` : `Tile (${tile.x},${tile.y}) • ${tile.ground}`;
+    const lvl = tile.level || 1;
+    inspTitle.textContent = def ? `${def.name} • Lv ${lvl}` : `Tile (${tile.x},${tile.y}) • ${tile.ground}`;
 
     let html = '';
     inspActions.innerHTML = '';
@@ -1040,7 +1170,8 @@
     if (def) {
       html += `<div>Condition: <strong>${Math.round(tile.health)}%</strong> ${tile.broken ? '(FAULTED)' : ''}</div>`;
       if (def.isCharger) {
-        html += `<div>Power: <strong>${def.kw} kW</strong> (${def.speed} kWh/hr)</div>`;
+        const effSpeed = Math.round(def.speed * getLevelMult(tile));
+        html += `<div>Power: <strong>${def.kw} kW</strong> (${effSpeed} kWh/hr)</div>`;
         html += `<div>Lifetime Rev: <strong>${formatRp(tile.revenueTotal)}</strong></div>`;
         if (tile.occupant) {
           const o = tile.occupant;
@@ -1050,7 +1181,7 @@
             const btnNudge = document.createElement('button');
             btnNudge.type = 'button';
             btnNudge.className = 'btn-tycoon btn-accent';
-            btnNudge.textContent = 'Nudge Driver Out';
+            btnNudge.textContent = 'Nudge Out';
             btnNudge.onclick = () => {
               o.state = 'leaving';
               SFX.playClick();
@@ -1065,14 +1196,34 @@
         html += `<div>${def.meta}</div>`;
       }
 
+      // In-place Lv 1 -> 2 -> 3 Upgrade for Chargers & Pitstop Amenities
+      if ((def.isCharger || (def.isAmenity && def.revenuePerVisit > 0)) && lvl < 3) {
+        const upgCost = getUpgradeCost(tile);
+        const btnUpg = document.createElement('button');
+        btnUpg.type = 'button';
+        btnUpg.className = 'btn-tycoon btn-accent';
+        btnUpg.textContent = `Upgrade Lv ${lvl + 1} (${formatRp(upgCost)})`;
+        btnUpg.disabled = state.cash < upgCost;
+        btnUpg.onclick = () => {
+          if (state.cash < upgCost) return showToast('Not enough cash.');
+          state.cash -= upgCost;
+          tile.level = lvl + 1;
+          tile.health = 100;
+          SFX.playBuild();
+          addPopup(tile.x, tile.y, `Upgraded Lv ${tile.level}!`, '#fde047');
+          renderInspector(tile);
+        };
+        inspActions.appendChild(btnUpg);
+      }
+
       if (tile.broken || tile.health < 90) {
         const btnFix = document.createElement('button');
         btnFix.type = 'button';
         btnFix.className = 'btn-tycoon';
-        btnFix.textContent = 'Repair (Rp 750k)';
+        btnFix.textContent = 'Repair (Rp 350k)';
         btnFix.onclick = () => {
-          if (state.cash < 750000) return showToast('Not enough cash.');
-          state.cash -= 750000;
+          if (state.cash < 350000) return showToast('Not enough cash.');
+          state.cash -= 350000;
           tile.health = 100;
           tile.broken = false;
           SFX.playBuild();
@@ -1090,6 +1241,33 @@
   // UI Rendering
   function renderPalette() {
     buildPalette.innerHTML = '';
+
+    if (activeCategory === 'staff') {
+      for (const st of D.STAFF) {
+        const hired = hasStaff(st.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'build-card' + (hired ? ' selected' : '');
+        btn.disabled = hired;
+        btn.innerHTML = `
+          <span class="build-card-title">${st.name}</span>
+          <span class="build-card-cost">${hired ? 'HIRED' : formatRp(st.cost)}</span>
+          <span class="build-card-meta">${st.desc}</span>
+        `;
+        btn.onclick = () => {
+          if (hired) return;
+          if (state.cash < st.cost) return showToast(`Need ${formatRp(st.cost)}!`);
+          state.cash -= st.cost;
+          state.staff.push(st.id);
+          SFX.playCoin();
+          showToast(`Hired ${st.name}!`);
+          renderPalette();
+        };
+        buildPalette.appendChild(btn);
+      }
+      return;
+    }
+
     if (activeCategory === 'tools') {
       for (const tool of D.TOOLS) {
         const btn = document.createElement('button');
@@ -1150,6 +1328,26 @@
     siteBadge.textContent = getSite().name;
     breakerAlert.hidden = !state.breakerTripped;
 
+    // Quick Ops count (idle cars + faulted bays)
+    let issues = 0;
+    for (const c of m.chargers) {
+      if (c.broken) issues++;
+      if (c.occupant && c.occupant.state === 'idle') issues++;
+    }
+    uiQuickOps.textContent = issues > 0 ? `Fix ${issues} Issue(s)` : 'All Clear';
+
+    // Active Event banner
+    if (activeEvent) {
+      eventBanner.hidden = false;
+      uiEventName.textContent = activeEvent.name;
+      uiEventDesc.textContent = activeEvent.desc;
+      uiEventTimer.textContent = `${Math.ceil(activeEvent.remaining)}s`;
+    } else {
+      eventBanner.hidden = true;
+    }
+
+    evaluateMissions();
+
     if (selectedTile && !inspPanel.hidden) {
       renderInspector(state.grid[selectedTile.y][selectedTile.x]);
     }
@@ -1202,10 +1400,14 @@
     const keepCash = state.cash;
     const keepRating = state.rating;
     const keepUnlocked = state.unlockedSites;
+    const keepStaff = state.staff;
+    const keepMissions = state.completedMissions;
     state = createInitialState(siteId);
     state.cash = keepCash;
     state.rating = keepRating;
     state.unlockedSites = keepUnlocked;
+    state.staff = keepStaff;
+    state.completedMissions = keepMissions;
     selectedTile = null;
     inspPanel.hidden = true;
     saveGame();
@@ -1220,11 +1422,26 @@
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) return;
     cam.dragging = true;
     cam.moved = false;
     cam.lastX = e.clientX;
     cam.lastY = e.clientY;
     canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    selectedTool = 'inspect';
+    renderPalette();
+    showToast('Switched to Inspect / Upgrade');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && selectedTool !== 'inspect') {
+      selectedTool = 'inspect';
+      renderPalette();
+    }
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -1245,6 +1462,7 @@
   });
 
   canvas.addEventListener('pointerup', (e) => {
+    if (e.button === 2) return;
     if (!cam.moved) {
       const rect = canvas.getBoundingClientRect();
       const tilePos = screenToGrid(e.clientX - rect.left, e.clientY - rect.top);
@@ -1256,8 +1474,50 @@
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    cam.zoom = Math.max(0.6, Math.min(2.0, cam.zoom * factor));
+    cam.zoom = Math.max(0.65, Math.min(2.1, cam.zoom * factor));
   }, { passive: false });
+
+  document.getElementById('btn-zoom-in').onclick = () => {
+    cam.zoom = Math.min(2.1, +(cam.zoom + 0.2).toFixed(2));
+  };
+  document.getElementById('btn-zoom-out').onclick = () => {
+    cam.zoom = Math.max(0.65, +(cam.zoom - 0.2).toFixed(2));
+  };
+  document.getElementById('btn-cam-center').onclick = () => {
+    cam.x = 0;
+    cam.y = 135;
+    cam.zoom = 1.25;
+  };
+
+  document.getElementById('btn-quick-ops').onclick = () => {
+    let fixed = 0;
+    let nudged = 0;
+    for (let y = 0; y < D.GRID_SIZE; y++) {
+      for (let x = 0; x < D.GRID_SIZE; x++) {
+        const t = state.grid[y][x];
+        if (t.broken && state.cash >= 350000) {
+          state.cash -= 350000;
+          t.broken = false;
+          t.health = 100;
+          fixed++;
+        }
+        if (t.occupant && t.occupant.state === 'idle') {
+          t.occupant.state = 'leaving';
+          nudged++;
+        }
+      }
+    }
+    if (state.breakerTripped) {
+      state.breakerTripped = false;
+      overloadTimer = 0;
+    }
+    if (fixed + nudged > 0) {
+      SFX.playBuild();
+      showToast(`Quick Ops: Fixed ${fixed} bay(s), nudged ${nudged} idle car(s).`);
+    } else {
+      showToast('All bays clear!');
+    }
+  };
 
   document.querySelectorAll('.cat-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -1326,6 +1586,7 @@
     state = createInitialState('neighborhood');
     selectedTile = null;
     inspPanel.hidden = true;
+    activeEvent = null;
     sitesDialog.close();
     showToast('Station reset!');
   };
