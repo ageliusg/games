@@ -14,7 +14,8 @@ import {
   Save,
   RotateCcw,
   Download,
-  Upload
+  Upload,
+  HelpCircle
 } from 'lucide-react';
 
 export type NavTab = 'universe' | 'tactics' | 'match' | 'fixtures' | 'analytics' | 'batch';
@@ -30,6 +31,7 @@ interface NavbarProps {
   onSaveState: () => void;
   onExportJson: () => void;
   onImportJson: () => void;
+  onOpenWalkthrough: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -42,7 +44,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onRegenerateUniverse,
   onSaveState,
   onExportJson,
-  onImportJson
+  onImportJson,
+  onOpenWalkthrough
 }) => {
   return (
     <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50 px-4 py-2.5">
@@ -203,11 +206,23 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onImportJson}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
             title="Import Universe from JSON"
           >
             <Upload className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenWalkthrough}
+            className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 hover:text-emerald-200 transition-colors cursor-pointer text-xs font-mono font-semibold"
+            title="Open Walkthrough & Instructions"
+            aria-label="Open Walkthrough and Instructions"
+          >
+            <HelpCircle className="w-4 h-4" />
+            <span className="hidden sm:inline">Guide</span>
           </button>
 
           {/* Link back to retro arcade hub */}

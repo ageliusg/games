@@ -2333,6 +2333,105 @@ function initLifeLines() {
   if (!window.gameEngine) {
     window.gameEngine = new LifeLinesEngine();
   }
+  initLifeLinesOnboarding();
+}
+
+function initLifeLinesOnboarding() {
+  const dialog = document.getElementById('onboarding-dialog');
+  if (!dialog) return;
+
+  const ONBOARDING_KEY = 'agelius_lifelines_onboarding_seen';
+  const STEPS = [
+    {
+      title: 'The "+ Age" Engine',
+      body: 'You start as a newborn with randomized parents, nationality, and traits. Tap the floating "+ Age 1 Year" button to advance through life one year at a time.',
+      tip: 'Each year can trigger life milestones, illnesses, passive income, and moral dilemmas.'
+    },
+    {
+      title: 'Balance Your Four Vitals',
+      body: 'Watch Happiness, Health, Smarts, and Looks at the top of the screen. If Health drops to 0%, your run ends.',
+      tip: 'Visit the Doctor, hit the Gym, or Meditate under the Activities tab to recover vitals.'
+    },
+    {
+      title: 'Careers, Family & Assets',
+      body: 'Use the bottom tabs to study for degrees, climb career ladders, date and marry, buy rental properties, or trade stocks and crypto.',
+      tip: 'Education and Smarts unlock high-paying tracks like Surgeon, CTO, and Airline Captain.'
+    },
+    {
+      title: 'Crime, Ribbons & Dynasties',
+      body: 'High-risk crimes can land you in prison—escape via the stealth mini-game. At death, you earn a lifetime Ribbon and can continue as your child to build a multi-generation dynasty.',
+      tip: 'Reopen this guide anytime with the "How to Play" button in the top bar.'
+    }
+  ];
+
+  const openBtn = document.getElementById('openHelpBtn');
+  const stepLabel = document.getElementById('onboarding-step-label');
+  const titleEl = document.getElementById('onboarding-title');
+  const bodyEl = document.getElementById('onboarding-body');
+  const dotsEl = document.getElementById('onboarding-dots');
+  const skipBtn = document.getElementById('onboarding-skip-btn');
+  const prevBtn = document.getElementById('onboarding-prev-btn');
+  const nextBtn = document.getElementById('onboarding-next-btn');
+  let currentStep = 0;
+
+  function renderStep() {
+    const step = STEPS[currentStep];
+    stepLabel.textContent = `GUIDE ${currentStep + 1} / ${STEPS.length}`;
+    titleEl.textContent = step.title;
+    bodyEl.innerHTML = `<p>${step.body}</p><div class="ob-tip">${step.tip}</div>`;
+    dotsEl.innerHTML = STEPS.map((_, idx) => `<span class="ob-dot ${idx === currentStep ? 'active' : ''}"></span>`).join('');
+    prevBtn.style.visibility = currentStep === 0 ? 'hidden' : 'visible';
+    nextBtn.textContent = currentStep === STEPS.length - 1 ? 'Start Life' : 'Next';
+  }
+
+  function openGuide() {
+    currentStep = 0;
+    renderStep();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function closeGuide() {
+    try { localStorage.setItem(ONBOARDING_KEY, '1'); } catch (e) {}
+    if (dialog.open) dialog.close();
+  }
+
+  if (openBtn) openBtn.addEventListener('click', openGuide);
+  if (skipBtn) skipBtn.addEventListener('click', closeGuide);
+  if (prevBtn) {
+    prevBtn.addEventListener('click', () => {
+      if (currentStep > 0) {
+        currentStep--;
+        renderStep();
+      }
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => {
+      if (currentStep < STEPS.length - 1) {
+        currentStep++;
+        renderStep();
+      } else {
+        closeGuide();
+      }
+    });
+  }
+  dialog.addEventListener('close', () => {
+    try { localStorage.setItem(ONBOARDING_KEY, '1'); } catch (e) {}
+  });
+
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+    dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) closeGuide(); });
+  }
+
+  let seen = false;
+  try { seen = localStorage.getItem(ONBOARDING_KEY) === '1'; } catch (e) {}
+  if (!seen) openGuide();
 }
 
 if (document.readyState === 'loading') {

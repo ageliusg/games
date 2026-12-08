@@ -16,6 +16,25 @@ import { MatchSimulatorView } from './components/MatchSimulatorView';
 import { AnalyticalDataHub } from './components/AnalyticalDataHub';
 import { BatchVerificationSuite } from './components/BatchVerificationSuite';
 import { FixturesStandingsHub } from './components/FixturesStandingsHub';
+import { WalkthroughModal } from './components/WalkthroughModal';
+
+const WALKTHROUGH_STORAGE_KEY = 'pitchcore_walkthrough_seen_v1';
+
+function hasSeenWalkthrough(): boolean {
+  try {
+    return localStorage.getItem(WALKTHROUGH_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function markWalkthroughSeen(): void {
+  try {
+    localStorage.setItem(WALKTHROUGH_STORAGE_KEY, 'true');
+  } catch {
+    // Ignore storage quota / private mode restrictions
+  }
+}
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('match');
@@ -52,6 +71,14 @@ export const App: React.FC = () => {
 
   // Latest Match Simulation Result
   const [latestMatchResult, setLatestMatchResult] = useState<MatchSimulationResult | null>(null);
+
+  // First-load Walkthrough Modal state
+  const [isWalkthroughOpen, setIsWalkthroughOpen] = useState<boolean>(() => !hasSeenWalkthrough());
+
+  const handleCloseWalkthrough = () => {
+    markWalkthroughSeen();
+    setIsWalkthroughOpen(false);
+  };
 
   // Toast notification state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -233,6 +260,7 @@ export const App: React.FC = () => {
         onSaveState={handleSaveState}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
+        onOpenWalkthrough={() => setIsWalkthroughOpen(true)}
       />
 
       {/* Main Container */}
@@ -291,6 +319,13 @@ export const App: React.FC = () => {
       <footer className="border-t border-slate-900 py-4 px-6 text-center text-xs text-slate-500 font-mono">
         PitchCore Phase 1 Engine Harness • TypeScript + Vite + Tailwind CSS • Box-Muller Gaussian & Mulberry32 PRNG
       </footer>
+
+      {/* First-load Walkthrough & Instructions Modal */}
+      <WalkthroughModal
+        isOpen={isWalkthroughOpen}
+        onClose={handleCloseWalkthrough}
+        onNavigateTab={setCurrentTab}
+      />
     </div>
   );
 };

@@ -23,7 +23,10 @@
         <span>←</span> Agelius Games
       </a>
       <div id="dynastyBadge" class="dynasty-badge">Gen 1</div>
-      <button id="soundToggleBtn" class="sound-toggle-btn" title="Toggle Sound">🔊</button>
+      <div class="top-actions">
+        <button id="openHelpBtn" type="button" class="help-btn" title="How to Play">How to Play</button>
+        <button id="soundToggleBtn" class="sound-toggle-btn" title="Toggle Sound">🔊</button>
+      </div>
     </header>
 
     <!-- CHARACTER HERO HEADER -->
@@ -254,6 +257,22 @@
     </div>
 
   </div>
+
+  <dialog id="onboarding-dialog" closedby="any" aria-labelledby="onboarding-title">
+    <div>
+      <div id="onboarding-step-label" class="ob-eyebrow">GUIDE 1 / 4</div>
+      <h1 id="onboarding-title" class="ob-title">The "+ Age" Engine</h1>
+    </div>
+    <div id="onboarding-body" class="ob-body"></div>
+    <div id="onboarding-dots" class="ob-dots"></div>
+    <div class="ob-actions">
+      <button id="onboarding-skip-btn" type="button" class="ob-btn">Skip</button>
+      <div class="ob-group">
+        <button id="onboarding-prev-btn" type="button" class="ob-btn">Back</button>
+        <button id="onboarding-next-btn" type="button" class="ob-btn primary" autofocus>Next</button>
+      </div>
+    </div>
+  </dialog>
 
   <script defer src="../ads.js"></script>
   <script src="game.js"></script>

@@ -11,6 +11,17 @@
     color: #f3f4f6;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
+
+  /* Prevent underlying page scroll while native modal dialog is open */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background-color: rgba(2, 6, 23, 0.8);
+  }
 }
 
 /* Custom Scrollbar for Commentary and Tables */

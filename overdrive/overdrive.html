@@ -112,10 +112,127 @@
     .nav-back:hover {
       color: #58a6ff;
     }
+    .nav-help {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      background: #161b22;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .nav-help:hover {
+      border-color: #58a6ff;
+      background: #1f2630;
+    }
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      background: rgba(6, 9, 15, 0.78);
+      backdrop-filter: blur(5px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    #onboarding-dialog[open] {
+      margin: auto;
+      background: #161b22;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      padding: 22px;
+      width: min(420px, calc(100vw - 32px));
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .ob-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #58a6ff;
+      margin-bottom: 4px;
+    }
+    .ob-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #f0f6fc;
+    }
+    .ob-body {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #c9d1d9;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ob-tip {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: #8b949e;
+    }
+    .ob-dots {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+    .ob-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #30363d;
+      transition: width 0.2s, background 0.2s;
+    }
+    .ob-dot.active {
+      width: 22px;
+      background: #58a6ff;
+    }
+    .ob-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .ob-group {
+      display: flex;
+      gap: 8px;
+    }
+    .ob-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid #30363d;
+      background: #21262d;
+      color: #e6edf3;
+    }
+    .ob-btn:hover {
+      background: #30363d;
+    }
+    .ob-btn.primary {
+      background: #238636;
+      border-color: #2ea043;
+      color: #fff;
+    }
+    .ob-btn.primary:hover {
+      background: #2ea043;
+    }
   </style>
 </head>
 <body>
   <a href="../index.html" class="nav-back">← Agelius Games</a>
+  <button id="open-help-btn" type="button" class="nav-help">How to Play</button>
   <div id="game-container">
     <div id="ui-bar">
       <div class="metric">
@@ -650,8 +767,109 @@
       // Initialize
       spawnPieces();
       requestAnimationFrame(loop);
+
+      // First-time Walkthrough & Instructions
+      const ONBOARDING_KEY = "agelius_overdrive_onboarding_seen";
+      const STEPS = [
+        {
+          title: "Place Polyomino Shapes",
+          body: "Drag any of the three pieces from the bottom tray onto the 8x8 board. A green preview highlights valid cells before you release.",
+          tip: "Works with both mouse drag and touch gestures."
+        },
+        {
+          title: "Trigger Line Clears & Combos",
+          body: "Fill an entire row or column to clear it and earn points. Clearing multiple lines in a single move triggers a combo multiplier and screen-shake burst.",
+          tip: "You receive 3 fresh pieces only after placing all 3 pieces from your current tray."
+        },
+        {
+          title: "Keep the Board Open",
+          body: "The run ends if none of your remaining tray pieces can fit anywhere on the board. Leave open 3x3 pockets for large blocks.",
+          tip: "Your High Score is saved automatically in your browser."
+        }
+      ];
+
+      const dialog = document.getElementById("onboarding-dialog");
+      const openHelpBtn = document.getElementById("open-help-btn");
+      const stepLabel = document.getElementById("onboarding-step-label");
+      const titleEl = document.getElementById("onboarding-title");
+      const bodyEl = document.getElementById("onboarding-body");
+      const dotsEl = document.getElementById("onboarding-dots");
+      const skipBtn = document.getElementById("onboarding-skip-btn");
+      const prevBtn = document.getElementById("onboarding-prev-btn");
+      const nextBtn = document.getElementById("onboarding-next-btn");
+      let currentStep = 0;
+
+      function renderStep() {
+        const step = STEPS[currentStep];
+        stepLabel.textContent = `GUIDE ${currentStep + 1} / ${STEPS.length}`;
+        titleEl.textContent = step.title;
+        bodyEl.innerHTML = `<p>${step.body}</p><div class="ob-tip">${step.tip}</div>`;
+        dotsEl.innerHTML = STEPS.map((_, idx) => `<span class="ob-dot ${idx === currentStep ? "active" : ""}"></span>`).join("");
+        prevBtn.style.visibility = currentStep === 0 ? "hidden" : "visible";
+        nextBtn.textContent = currentStep === STEPS.length - 1 ? "Start Playing" : "Next";
+      }
+
+      function openGuide() {
+        currentStep = 0;
+        renderStep();
+        if (!dialog.open) dialog.showModal();
+      }
+
+      function closeGuide() {
+        try { localStorage.setItem(ONBOARDING_KEY, "1"); } catch (e) {}
+        if (dialog.open) dialog.close();
+      }
+
+      openHelpBtn.addEventListener("click", openGuide);
+      skipBtn.addEventListener("click", closeGuide);
+      prevBtn.addEventListener("click", () => {
+        if (currentStep > 0) {
+          currentStep--;
+          renderStep();
+        }
+      });
+      nextBtn.addEventListener("click", () => {
+        if (currentStep < STEPS.length - 1) {
+          currentStep++;
+          renderStep();
+        } else {
+          closeGuide();
+        }
+      });
+      dialog.addEventListener("close", () => {
+        try { localStorage.setItem(ONBOARDING_KEY, "1"); } catch (e) {}
+      });
+
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        const outside = (e) => {
+          const r = dialog.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e); });
+        dialog.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e)) closeGuide(); });
+      }
+
+      let seen = false;
+      try { seen = localStorage.getItem(ONBOARDING_KEY) === "1"; } catch (e) {}
+      if (!seen) openGuide();
     })();
   </script>
+  <dialog id="onboarding-dialog" closedby="any" aria-labelledby="onboarding-title">
+    <div>
+      <div id="onboarding-step-label" class="ob-eyebrow">GUIDE 1 / 3</div>
+      <h1 id="onboarding-title" class="ob-title">Place Polyomino Shapes</h1>
+    </div>
+    <div id="onboarding-body" class="ob-body"></div>
+    <div id="onboarding-dots" class="ob-dots"></div>
+    <div class="ob-actions">
+      <button id="onboarding-skip-btn" type="button" class="ob-btn">Skip</button>
+      <div class="ob-group">
+        <button id="onboarding-prev-btn" type="button" class="ob-btn">Back</button>
+        <button id="onboarding-next-btn" type="button" class="ob-btn primary" autofocus>Next</button>
+      </div>
+    </div>
+  </dialog>
   <script>(function(s){s.dataset.zone='12435670',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 </body>
 </html>
