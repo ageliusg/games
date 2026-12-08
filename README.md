@@ -39,6 +39,7 @@ open lifelines/lifelines.html
 | **Overdrive: Block Clearer** | [`overdrive/`](file:///Users/ageliusg/Desktop/Antigravity/Games/overdrive/overdrive.html) | Kinetic 8x8 spatial polyomino block puzzle featuring dual-axis clears, screen shake, explosion particles, and harmonic synthesizer chords. |
 | **LifeLines: The +Age Simulator** | [`lifelines/`](file:///Users/ageliusg/Desktop/Antigravity/Games/lifelines/lifelines.html) | Text-based life simulation engine with a central "+ Age" button, dynamic vitals, career ladders, relationships, real estate, stocks, prison breaks, ribbons, and generational dynasties. |
 | **Apex Sim: 3D Racing** | [`apex-sim/`](file:///Users/ageliusg/Desktop/Antigravity/Games/apex-sim/apex-sim.html) | 3D WebGL (Three.js) racing simulator with manual 6-speed gear ratio tuning, tire temperature and wear modeling, fuel burn, pit stops, AI grid competitors, level-gated car upgrades, and driver skills. |
+| **Moto Apex: 3D GP Bikes** | [`moto-apex/`](file:///Users/ageliusg/Desktop/Antigravity/Games/moto-apex/moto-apex.html) | 3D WebGL (Three.js) MotoGP simulator with lean-angle physics, rider hang-off and tuck aero, toggleable Riding Assist vs Pro lowside/highside physics, TC/AW/EB electronics, Sprint/GP modes, and desktop + mobile touch controls. |
 
 ---
 

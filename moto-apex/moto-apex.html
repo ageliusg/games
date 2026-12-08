@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="monetag" content="ecf77f285e02075b0fae825747f35c00">
+  <title>Moto Apex | 3D GP Bike Simulator</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../ads.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.170.0"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="race-canvas"></canvas>
+
+  <!-- LIVE RACE HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div class="hud-pill-group">
+        <div class="hud-stat">
+          <span class="hud-label">POS</span>
+          <span id="hud-pos" class="hud-value">P1 / 6</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">LAP</span>
+          <span id="hud-lap" class="hud-value">1 / 5</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">TIME</span>
+          <span id="hud-time" class="hud-value mono">00:00.0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">BEST</span>
+          <span id="hud-best" class="hud-value mono">--:--.-</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">LEAN</span>
+          <span id="hud-lean" class="hud-value mono">0°</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <span id="hud-draft" class="status-badge draft hidden">SLIPSTREAM</span>
+        <span id="hud-rhd" class="status-badge rhd hidden">RIDE-HEIGHT</span>
+        <span id="hud-pit-badge" class="status-badge pit hidden">PIT REQUESTED</span>
+        <span id="hud-warn" class="status-badge warn hidden">LIMITS 0/3</span>
+        <button id="btn-pit" type="button" class="hud-btn" title="Request Pit Stop (P)">PIT [P]</button>
+        <button id="btn-map" type="button" class="hud-btn" title="Cycle Power Map (1/2/3)">MAP: RACE</button>
+        <button id="btn-cam" type="button" class="hud-btn" title="Switch Camera (C)">CAM [C]</button>
+        <button id="btn-touch-toggle" type="button" class="hud-btn" title="Toggle Touch Controls">TOUCH</button>
+        <button id="btn-mute" type="button" class="hud-btn" title="Mute Audio (M)">AUDIO</button>
+        <button id="btn-pause" type="button" class="hud-btn danger" title="Pause Race (Esc)">PAUSE</button>
+      </div>
+    </div>
+
+    <div id="race-banner" class="race-banner hidden">3</div>
+
+    <div id="pit-selector" class="pit-selector hidden">
+      <div class="pit-title">NEXT PIT TIRE COMPOUND</div>
+      <div class="pit-compounds">
+        <button type="button" class="comp-btn" data-pit-comp="soft">SOFT</button>
+        <button type="button" class="comp-btn active" data-pit-comp="medium">MED</button>
+        <button type="button" class="comp-btn" data-pit-comp="hard">HARD</button>
+      </div>
+    </div>
+
+    <!-- TELEMETRY CLUSTER -->
+    <div class="telemetry-cluster">
+      <div class="vitals-col">
+        <div class="vital-row">
+          <span class="vital-lbl">TIRE <span id="hud-compound" class="comp-tag">MED</span></span>
+          <span id="hud-tire-text" class="vital-val mono">100% | 72°C</span>
+        </div>
+        <div class="bar-track"><div id="hud-tire-bar" class="bar-fill ok" style="width: 100%"></div></div>
+
+        <div class="vital-row">
+          <span class="vital-lbl">FUEL</span>
+          <span id="hud-fuel-text" class="vital-val mono">22.0L</span>
+        </div>
+        <div class="bar-track"><div id="hud-fuel-bar" class="bar-fill fuel" style="width: 100%"></div></div>
+
+        <div class="vital-row">
+          <span class="vital-lbl">MODE</span>
+          <span id="hud-assist-text" class="vital-val mono">ASSIST ON | TC 3</span>
+        </div>
+      </div>
+
+      <div class="speed-col">
+        <div class="gear-box">
+          <span class="hud-label">GEAR</span>
+          <span id="hud-gear" class="gear-num">1</span>
+        </div>
+        <div class="speed-box">
+          <span id="hud-speed" class="speed-num mono">0</span>
+          <span class="speed-unit">KM/H</span>
+        </div>
+        <div class="rpm-bar-wrap">
+          <div id="hud-rpm-bar" class="rpm-bar-fill"></div>
+        </div>
+        <div id="hud-rpm-text" class="rpm-text mono">2400 RPM</div>
+      </div>
+    </div>
+
+    <canvas id="minimap-canvas" width="170" height="140" class="minimap-canvas"></canvas>
+
+    <!-- MOBILE TOUCH CONTROLS -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div class="touch-left">
+        <button id="t-left" type="button" class="touch-pad" aria-label="Lean Left">◀</button>
+        <button id="t-right" type="button" class="touch-pad" aria-label="Lean Right">▶</button>
+      </div>
+      <div class="touch-right">
+        <div class="touch-gears">
+          <button id="t-tuck" type="button" class="touch-gear">TUCK</button>
+          <button id="t-shift-down" type="button" class="touch-gear">G-</button>
+          <button id="t-shift-up" type="button" class="touch-gear">G+</button>
+        </div>
+        <div class="touch-pedals">
+          <button id="t-brake" type="button" class="touch-pedal brake">BRAKE</button>
+          <button id="t-throttle" type="button" class="touch-pedal gas">THROTTLE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN MENU / TRACK SELECT DIALOG -->
+  <dialog id="menu-dialog" aria-labelledby="menu-title">
+    <div class="modal-shell">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">3D MOTOGP LEAN &amp; TELEMETRY SIMULATOR</p>
+          <h1 id="menu-title">MOTO APEX</h1>
+        </div>
+        <div class="profile-summary">
+          <div class="stat-chip">LVL <strong id="ui-level">1</strong></div>
+          <div class="stat-chip">CASH <strong id="ui-cash">$900</strong></div>
+          <div class="stat-chip">PI <strong id="ui-pi">450</strong></div>
+        </div>
+      </header>
+
+      <div class="xp-row">
+        <span id="ui-xp-label" class="mono">XP 0 / 200</span>
+        <div class="bar-track"><div id="ui-xp-bar" class="bar-fill xp" style="width: 0%"></div></div>
+      </div>
+
+      <div class="mode-picker-row">
+        <div class="compound-picker">
+          <span>FORMAT:</span>
+          <button type="button" class="comp-btn active" data-race-mode="sprint">SPRINT (50%)</button>
+          <button type="button" class="comp-btn" data-race-mode="gp">GRAND PRIX (100%)</button>
+        </div>
+        <label class="toggle-label">
+          <input id="menu-assist-toggle" type="checkbox" checked>
+          <span>Riding Assist (Anti-Lowside / Auto-Tuck)</span>
+        </label>
+      </div>
+
+      <section class="section-block">
+        <h2>SELECT CIRCUIT</h2>
+        <div id="track-list" class="track-grid"></div>
+      </section>
+
+      <section class="controls-legend">
+        <span><strong>Throttle:</strong> W / ↑</span>
+        <span><strong>Brake / Reverse:</strong> S / ↓ / Space</span>
+        <span><strong>Lean:</strong> A/D or ←/→</span>
+        <span><strong>Tuck (Pro):</strong> T</span>
+        <span><strong>Shift:</strong> E/Q or Shift/Ctrl</span>
+        <span><strong>Cam:</strong> C</span>
+        <span><strong>Map:</strong> 1/2/3</span>
+        <span><strong>Pit:</strong> P</span>
+      </section>
+
+      <footer class="modal-actions">
+        <a href="../index.html" class="btn secondary">ARCADE HUB</a>
+        <div class="action-group">
+          <button id="open-skills-btn" type="button" class="btn secondary">
+            RIDER SKILLS <span id="ui-sp-badge" class="badge hidden">0</span>
+          </button>
+          <button id="open-garage-btn" type="button" class="btn secondary">PADDOCK &amp; SETUP</button>
+          <button id="start-race-btn" type="button" class="btn primary">START RACE</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- PADDOCK & ELECTRONICS SETUP DIALOG -->
+  <dialog id="garage-dialog" aria-labelledby="garage-title">
+    <div class="modal-shell">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">BIKE ENGINEERING &amp; ELECTRONICS</p>
+          <h2 id="garage-title">PADDOCK GARAGE</h2>
+        </div>
+        <div class="profile-summary">
+          <div class="stat-chip">CASH <strong id="garage-cash">$900</strong></div>
+          <div class="stat-chip">PI <strong id="garage-pi">450</strong></div>
+        </div>
+      </header>
+
+      <div class="garage-controls-row">
+        <div class="compound-picker">
+          <span>COMPOUND:</span>
+          <button type="button" class="comp-btn" data-start-comp="soft">SOFT</button>
+          <button type="button" class="comp-btn active" data-start-comp="medium">MEDIUM</button>
+          <button type="button" class="comp-btn" data-start-comp="hard">HARD</button>
+        </div>
+        <label class="toggle-label">
+          <input id="garage-assist-toggle" type="checkbox" checked>
+          <span>Riding Assist</span>
+        </label>
+        <label class="toggle-label">
+          <input id="auto-shift-toggle" type="checkbox" checked>
+          <span>Auto-Shift</span>
+        </label>
+        <label class="toggle-label">
+          <span>Lean Sensitivity</span>
+          <input id="garage-steer-sens" type="range" min="0.40" max="1.40" step="0.05" value="0.75">
+          <span id="garage-steer-val" class="mono">0.75</span>
+        </label>
+      </div>
+
+      <div class="garage-split">
+        <section>
+          <h3>BIKE PARTS</h3>
+          <div id="parts-list" class="parts-list"></div>
+        </section>
+
+        <section>
+          <h3>ELECTRONICS (TC / AW / EB)</h3>
+          <div id="electronics-tuning-box" class="gear-tuning-box"></div>
+          <h3 style="margin-top: 14px;">GEARBOX RATIOS</h3>
+          <div id="gear-tuning-box" class="gear-tuning-box"></div>
+        </section>
+      </div>
+
+      <footer class="modal-actions">
+        <button id="close-garage-btn" type="button" class="btn primary">DONE</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- RIDER SKILLS DIALOG -->
+  <dialog id="skills-dialog" aria-labelledby="skills-title">
+    <div class="modal-shell narrow">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">RIDER PROGRESSION</p>
+          <h2 id="skills-title">RIDER SKILLS</h2>
+        </div>
+        <div class="stat-chip">SKILL POINTS <strong id="skills-sp">0</strong></div>
+      </header>
+
+      <div id="skills-list" class="skills-list"></div>
+
+      <footer class="modal-actions">
+        <button id="close-skills-btn" type="button" class="btn primary">DONE</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- RESULTS DIALOG -->
+  <dialog id="results-dialog" aria-labelledby="results-title">
+    <div class="modal-shell narrow">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">CHEQUERED FLAG</p>
+          <h2 id="results-title">FINISH: P1</h2>
+        </div>
+      </header>
+
+      <div id="results-breakdown" class="results-breakdown"></div>
+      <div id="standings-list" class="standings-list"></div>
+
+      <footer class="modal-actions">
+        <button id="results-garage-btn" type="button" class="btn secondary">PADDOCK</button>
+        <button id="results-menu-btn" type="button" class="btn primary">CONTINUE</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- PAUSE DIALOG -->
+  <dialog id="pause-dialog" aria-labelledby="pause-title">
+    <div class="modal-shell narrow">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">RACE PAUSED</p>
+          <h2 id="pause-title">RACE CONTROL</h2>
+        </div>
+      </header>
+      <div class="garage-controls-row" style="flex-direction: column; align-items: stretch;">
+        <label class="toggle-label" style="justify-content: space-between;">
+          <span>Riding Assist (Anti-Lowside)</span>
+          <input id="pause-assist-toggle" type="checkbox" checked>
+        </label>
+        <label class="toggle-label" style="justify-content: space-between;">
+          <span>Lean Sensitivity</span>
+          <input id="pause-steer-sens" type="range" min="0.40" max="1.40" step="0.05" value="0.75" style="flex: 1; margin: 0 10px;">
+          <span id="pause-steer-val" class="mono">0.75</span>
+        </label>
+      </div>
+      <div class="action-group" style="flex-direction: column; align-items: stretch;">
+        <button id="resume-race-btn" type="button" class="btn primary">RESUME RACE</button>
+        <button id="restart-race-btn" type="button" class="btn secondary">RESTART RACE</button>
+        <button id="quit-to-menu-btn" type="button" class="btn secondary">QUIT TO MAIN MENU</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

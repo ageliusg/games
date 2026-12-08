@@ -989,6 +989,42 @@
         </div>
       </article>
 
+      <!-- CABINET 7: MOTO APEX -->
+      <article class="arcade-card"
+               data-cat="simulation racing"
+               data-keywords="moto apex motogp bike racing 3d webgl threejs lean angle wheelie traction control upgrades ai"
+               style="--cabinet-border: #ef4444; --cabinet-glow: rgba(239, 68, 68, 0.45);">
+
+        <div class="cabinet-marquee">
+          <span class="marquee-slot-badge" style="color: #ef4444; text-shadow: 0 0 8px #ef4444;">SLOT 07 // MOTO APEX</span>
+          <span class="marquee-icon-box" style="text-shadow: 0 0 12px #ef4444;">🏍️</span>
+        </div>
+
+        <div class="cabinet-body">
+          <div class="cabinet-genre" style="color: #ef4444;">3D MOTOGP LEAN SIMULATOR</div>
+          <h2 class="cabinet-title">Moto Apex: 3D GP Bikes</h2>
+          <p class="cabinet-desc">
+            3D WebGL MotoGP simulator with lean-angle physics, rider hang-off and tuck aerodynamics, toggleable Riding Assist vs Pro lowside/highside mode, TC/AW/EB electronics, and Sprint or Grand Prix grids.
+          </p>
+
+          <div class="cartridge-specs">
+            <span class="spec-pill" style="border-color: #7f1d1d;">3D WEBGL</span>
+            <span class="spec-pill" style="border-color: #7f1d1d;">LEAN PHYSICS</span>
+            <span class="spec-pill" style="border-color: #7f1d1d;">ASSIST / PRO</span>
+            <span class="spec-pill" style="border-color: #7f1d1d;">ELECTRONICS</span>
+          </div>
+        </div>
+
+        <div class="cabinet-footer">
+          <div class="coin-slot-tag">
+            <span>🪙</span> 1 COIN = 1 PLAY
+          </div>
+          <a href="moto-apex/moto-apex.html" class="btn-coin-start" style="background: linear-gradient(180deg, #ef4444, #991b1b); box-shadow: 0 4px 0 #000, 0 0 14px rgba(239, 68, 68, 0.6);">
+            START 1P [7] <span>▶</span>
+          </a>
+        </div>
+      </article>
+
       <!-- NO CARTRIDGES FOUND -->
       <div id="noCartridges" class="no-cartridges">
         <div>[!] NO CARTRIDGES MATCHED QUERY</div>
@@ -1269,6 +1305,9 @@
       } else if (e.key === '6') {
         retroAudio.playCoin();
         window.location.href = 'ev-hub/ev-hub.html';
+      } else if (e.key === '7') {
+        retroAudio.playCoin();
+        window.location.href = 'moto-apex/moto-apex.html';
       } else if (e.key === 'c' || e.key === 'C') {
         crtToggleBtn.click();
       } else if (e.key === 'm' || e.key === 'M') {
