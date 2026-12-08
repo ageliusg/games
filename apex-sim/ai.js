@@ -20,8 +20,17 @@ export function computeAiInput(car, aiProfile, spline, allCars) {
     car.progressT > spline.pitStartT - 0.04 &&
     car.progressT <= spline.pitEndT;
 
-  if (car.pitState === 'in_lane' || car.pitState === 'exiting' || inPitWindow) {
+  if (car.pitState === 'in_lane' || inPitWindow) {
     targetLat = spline.pitSide * (halfW + 7.2);
+  } else if (car.pitState === 'exiting') {
+    const exitStart = spline.pitEndT - 0.032;
+    const exitEnd = spline.pitEndT + 0.01;
+    if (car.progressT <= exitStart) {
+      targetLat = spline.pitSide * (halfW + 7.2);
+    } else {
+      const blend = Math.min(1, Math.max(0, (car.progressT - exitStart) / (exitEnd - exitStart)));
+      targetLat = spline.pitSide * (halfW + 7.2) * (1 - blend);
+    }
   } else {
     // Look for slower cars ahead to overtake
     const fwdX = Math.sin(car.yaw);
@@ -72,7 +81,7 @@ export function computeAiInput(car, aiProfile, spline, allCars) {
   const gripScale = Math.sqrt(car.spec.baseGrip / 1.15);
   const cornerSpeedLimit = maxCurvature > 0.002 ? Math.min(92, (2.25 / Math.sqrt(maxCurvature)) * gripScale * aiProfile.skill) : 95;
   const targetSpeed =
-    car.pitState === 'in_lane' || car.pitState === 'exiting'
+    car.pitState === 'in_lane' || (car.pitState === 'exiting' && car.progressT < spline.pitEndT - 0.02)
       ? 20
       : Math.min(95, cornerSpeedLimit);
 

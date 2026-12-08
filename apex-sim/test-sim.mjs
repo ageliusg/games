@@ -105,6 +105,28 @@ resolveCarCollisions([carA, carB]);
 assert.ok(Math.hypot(carB.x - carA.x, carB.z - carA.z) > 1.5, 'Overlapping cars must be pushed apart');
 assert.ok(carB.vx > 0 && carA.vx < 10, 'Momentum should transfer on car-to-car impact');
 
+// 6. AI pit-exit should merge smoothly back to raceway without wall hits
+const pitExitAi = createCarState({
+  id: 'ai_pit',
+  name: 'PitAI',
+  color: '#38bdf8',
+  spec,
+  spline,
+  startIdx: Math.floor(spline.sampleCount * 0.91),
+  lateralOffset: spline.pitSide * (spline.width * 0.5 + 7.2),
+  isPlayer: false,
+  autoShift: true
+});
+pitExitAi.pitState = 'exiting';
+pitExitAi.vx = Math.sin(pitExitAi.yaw) * 18;
+pitExitAi.vz = Math.cos(pitExitAi.yaw) * 18;
+for (let i = 0; i < 300; i++) {
+  const inp = computeAiInput(pitExitAi, { skill: 0.95, aggression: 0.8 }, spline, [pitExitAi]);
+  stepCarPhysics(pitExitAi, inp, spline, [pitExitAi], 1 / 60, i / 60);
+}
+assert.equal(pitExitAi.wallHits, 0, `AI pit exit must not hit walls, got ${pitExitAi.wallHits}`);
+assert.ok(pitExitAi.speed > 20, `AI pit exit should accelerate back to race speed, got ${pitExitAi.speed.toFixed(2)}`);
+
 console.log('ALL SIM TESTS PASSED:', {
   speedMs: Number(player.speed.toFixed(2)),
   gear: player.gear,

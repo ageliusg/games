@@ -314,7 +314,7 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
 
   if ((car.pitState === 'requested' || car.pitState === 'none') && inPitCorridor) {
     car.pitState = 'in_lane';
-  } else if (car.pitState === 'exiting' && !inPitZoneT) {
+  } else if (car.pitState === 'exiting' && (!inPitOpeningT || Math.abs(proj.lateral) < halfW * 0.7)) {
     car.pitState = 'none';
   }
 
@@ -389,18 +389,29 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
     }
   }
 
-  // Outer barrier collision
-  const maxWallOffset = inPitOpeningT && newProj.lateral * spline.pitSide > 0 ? halfW + 12.0 : halfW + 4.8;
-  if (Math.abs(proj.lateral) > maxWallOffset) {
-    const sign = Math.sign(proj.lateral);
-    const excess = Math.abs(proj.lateral) - maxWallOffset;
-    car.x -= proj.sample.nx * sign * excess;
-    car.z -= proj.sample.nz * sign * excess;
+  // Outer barrier collision (smoothly tapered at pit entry and pit exit)
+  let maxWallOffset = halfW + 4.8;
+  if (newProj.lateral * spline.pitSide > 0) {
+    if (newProj.sample.t >= spline.pitStartT && newProj.sample.t <= spline.pitEndT) {
+      maxWallOffset = halfW + 12.0;
+    } else if (newProj.sample.t >= spline.pitStartT - 0.03 && newProj.sample.t < spline.pitStartT) {
+      const k = (newProj.sample.t - (spline.pitStartT - 0.03)) / 0.03;
+      maxWallOffset = halfW + 4.8 + k * 7.2;
+    } else if (newProj.sample.t > spline.pitEndT && newProj.sample.t <= spline.pitEndT + 0.03) {
+      const k = 1 - (newProj.sample.t - spline.pitEndT) / 0.03;
+      maxWallOffset = halfW + 4.8 + k * 7.2;
+    }
+  }
+  if (Math.abs(newProj.lateral) > maxWallOffset) {
+    const sign = Math.sign(newProj.lateral);
+    const excess = Math.abs(newProj.lateral) - maxWallOffset;
+    car.x -= newProj.sample.nx * sign * excess;
+    car.z -= newProj.sample.nz * sign * excess;
 
-    const vn = car.vx * proj.sample.nx + car.vz * proj.sample.nz;
+    const vn = car.vx * newProj.sample.nx + car.vz * newProj.sample.nz;
     if (vn * sign > 0) {
-      car.vx -= proj.sample.nx * vn * 1.25;
-      car.vz -= proj.sample.nz * vn * 1.25;
+      car.vx -= newProj.sample.nx * vn * 1.25;
+      car.vz -= newProj.sample.nz * vn * 1.25;
       car.vx *= 0.82;
       car.vz *= 0.82;
       if (Math.abs(vn) > 4) {
