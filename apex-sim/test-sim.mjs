@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { TRACKS, buildTrackSpline } from './data.js';
-import { computeCarSpec, createCarState, stepCarPhysics } from './physics.js';
+import { computeCarSpec, createCarState, stepCarPhysics, resolveCarCollisions } from './physics.js';
 import { computeAiInput } from './ai.js';
 import {
   createDefaultProfile,
@@ -95,6 +95,15 @@ assert.equal(skillRes.ok, true, 'Should spend skill point on Tire Whisperer');
 
 const eng1Res = buyPart(profile, 'engine', 'eng_1');
 assert.equal(eng1Res.ok, true, 'Should afford and buy eng_1 after race');
+
+// 5. Car-to-car collision should separate overlapping cars and transfer momentum
+const carA = createCarState({ id: 'cA', name: 'A', color: '#fff', spec, spline, startIdx: 0, lateralOffset: 0 });
+const carB = createCarState({ id: 'cB', name: 'B', color: '#fff', spec, spline, startIdx: 0, lateralOffset: 0 });
+carA.x = 0; carA.z = 0; carA.vx = 10; carA.vz = 0;
+carB.x = 1.0; carB.z = 0; carB.vx = 0; carB.vz = 0;
+resolveCarCollisions([carA, carB]);
+assert.ok(Math.hypot(carB.x - carA.x, carB.z - carA.z) > 1.5, 'Overlapping cars must be pushed apart');
+assert.ok(carB.vx > 0 && carA.vx < 10, 'Momentum should transfer on car-to-car impact');
 
 console.log('ALL SIM TESTS PASSED:', {
   speedMs: Number(player.speed.toFixed(2)),

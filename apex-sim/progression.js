@@ -18,6 +18,7 @@ export function createDefaultProfile() {
     level: 1,
     skillPoints: 0,
     autoShift: false,
+    steerSensitivity: 0.65,
     ownedParts: ['eng_0', 'trn_0', 'tir_0', 'aer_0', 'fue_0'],
     equippedParts: {
       engine: 'eng_0',
@@ -29,6 +30,10 @@ export function createDefaultProfile() {
     gearTuning: {
       finalDrive: BASE_FINAL_DRIVE,
       ratios: [...BASE_GEAR_RATIOS]
+    },
+    aeroTuning: {
+      wingAngle: 0.5,
+      brakeBias: 0.55
     },
     skills: {
       tire_whisperer: 0,
@@ -57,6 +62,10 @@ export function loadProfile(storage = typeof localStorage !== 'undefined' ? loca
         ratios: Array.isArray(parsed.gearTuning?.ratios) && parsed.gearTuning.ratios.length === 6
           ? parsed.gearTuning.ratios
           : [...base.gearTuning.ratios]
+      },
+      aeroTuning: {
+        wingAngle: parsed.aeroTuning?.wingAngle ?? base.aeroTuning.wingAngle,
+        brakeBias: parsed.aeroTuning?.brakeBias ?? base.aeroTuning.brakeBias
       },
       skills: { ...base.skills, ...(parsed.skills || {}) },
       trackRecords: { ...(parsed.trackRecords || {}) }

@@ -8,7 +8,7 @@ import {
   BASE_FINAL_DRIVE,
   buildTrackSpline
 } from './data.js';
-import { computeCarSpec, createCarState, stepCarPhysics } from './physics.js';
+import { computeCarSpec, createCarState, stepCarPhysics, resolveCarCollisions } from './physics.js';
 import { computeAiInput } from './ai.js';
 import {
   loadProfile,
@@ -131,6 +131,10 @@ function refreshGarageUI() {
   const autoShiftToggle = document.getElementById('auto-shift-toggle');
   autoShiftToggle.checked = Boolean(profile.autoShift);
 
+  const sens = profile.steerSensitivity ?? 0.65;
+  document.getElementById('garage-steer-sens').value = sens;
+  document.getElementById('garage-steer-val').textContent = Number(sens).toFixed(2);
+
   document.querySelectorAll('[data-start-comp]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.startComp === startCompound);
   });
@@ -195,6 +199,36 @@ function refreshGarageUI() {
     }
     partsList.appendChild(group);
   }
+
+  // Aero & Brake Bias tuning
+  const aeroBox = document.getElementById('aero-tuning-box');
+  const wing = profile.aeroTuning?.wingAngle ?? 0.5;
+  const bias = profile.aeroTuning?.brakeBias ?? 0.55;
+  aeroBox.innerHTML = `
+    <div class="gear-slider-row">
+      <span>Wing Angle</span>
+      <input id="wing-angle-slider" type="range" min="0" max="1" step="0.05" value="${wing}">
+      <span id="wing-angle-val" class="mono">${Math.round(wing * 100)}%</span>
+    </div>
+    <div class="gear-slider-row">
+      <span>Brake Bias</span>
+      <input id="brake-bias-slider" type="range" min="0.35" max="0.75" step="0.02" value="${bias}">
+      <span id="brake-bias-val" class="mono">${Math.round(bias * 100)}%F</span>
+    </div>
+  `;
+  document.getElementById('wing-angle-slider').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    profile.aeroTuning.wingAngle = v;
+    document.getElementById('wing-angle-val').textContent = `${Math.round(v * 100)}%`;
+    saveProfile(profile);
+    refreshMenuUI();
+  });
+  document.getElementById('brake-bias-slider').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    profile.aeroTuning.brakeBias = v;
+    document.getElementById('brake-bias-val').textContent = `${Math.round(v * 100)}%F`;
+    saveProfile(profile);
+  });
 
   // Gear ratio tuning
   const gearBox = document.getElementById('gear-tuning-box');
@@ -324,7 +358,8 @@ function startRace() {
     startIdx: (n - 19 + n) % n,
     lateralOffset: 2.6,
     isPlayer: true,
-    autoShift: Boolean(profile.autoShift)
+    autoShift: Boolean(profile.autoShift),
+    steerSensitivity: profile.steerSensitivity ?? 0.65
   });
   cars.push(playerCar);
 
@@ -411,6 +446,7 @@ function finishRace() {
 function readPlayerInput() {
   const throttle = keys.has('KeyW') || keys.has('ArrowUp') || touchState.gas ? 1 : 0;
   const brake = keys.has('KeyS') || keys.has('ArrowDown') || touchState.brake ? 1 : 0;
+  const handbrake = keys.has('Space') ? 1 : 0;
   let steer = 0;
   if (keys.has('KeyA') || keys.has('ArrowLeft') || touchState.left) steer += 1;
   if (keys.has('KeyD') || keys.has('ArrowRight') || touchState.right) steer -= 1;
@@ -418,6 +454,7 @@ function readPlayerInput() {
   const input = {
     throttle,
     brake,
+    handbrake,
     steer,
     shiftUp: pendingShiftUp,
     shiftDown: pendingShiftDown,
@@ -443,6 +480,16 @@ function updateHUD() {
   document.getElementById('hud-time').textContent = formatTime(raceTime - playerCar.lapStartTime);
   document.getElementById('hud-best').textContent = formatTime(playerCar.bestLapTime);
 
+  const deltaEl = document.getElementById('hud-delta');
+  if (playerCar.currentDelta === null) {
+    deltaEl.textContent = '--';
+    deltaEl.className = 'hud-value mono';
+  } else {
+    const sign = playerCar.currentDelta >= 0 ? '+' : '';
+    deltaEl.textContent = `${sign}${playerCar.currentDelta.toFixed(2)}s`;
+    deltaEl.className = `hud-value mono ${playerCar.currentDelta <= 0 ? 'delta-fast' : 'delta-slow'}`;
+  }
+
   document.getElementById('hud-speed').textContent = Math.round(playerCar.speed * 3.6);
   document.getElementById('hud-gear').textContent = playerCar.gear;
   document.getElementById('hud-rpm-text').textContent = `${Math.round(playerCar.rpm)} RPM`;
@@ -458,6 +505,14 @@ function updateHUD() {
 
   document.getElementById('hud-fuel-text').textContent = `${playerCar.fuel.toFixed(1)}L`;
   document.getElementById('hud-fuel-bar').style.width = `${(playerCar.fuel / playerCar.spec.fuelCapacity) * 100}%`;
+
+  const dmgPct = Math.round(playerCar.damage || 0);
+  document.getElementById('hud-dmg-text').textContent = `${dmgPct}%`;
+  const dmgBar = document.getElementById('hud-dmg-bar');
+  dmgBar.style.width = `${dmgPct}%`;
+  dmgBar.className = `bar-fill ${dmgPct < 25 ? 'ok' : dmgPct < 55 ? 'warn' : 'danger'}`;
+
+  drawMinimap();
 
   document.getElementById('hud-draft').classList.toggle('hidden', !playerCar.inSlipstream);
 
@@ -475,6 +530,79 @@ function updateHUD() {
   } else {
     pitBadge.classList.add('hidden');
     pitSelector.classList.add('hidden');
+  }
+}
+
+function drawMinimap() {
+  const mm = document.getElementById('minimap-canvas');
+  if (!mm || !activeSpline) return;
+  const ctx = mm.getContext('2d');
+  const w = mm.width;
+  const h = mm.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const samples = activeSpline.samples;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < samples.length; i += 4) {
+    const s = samples[i];
+    if (s.x < minX) minX = s.x;
+    if (s.x > maxX) maxX = s.x;
+    if (s.z < minZ) minZ = s.z;
+    if (s.z > maxZ) maxZ = s.z;
+  }
+  const pad = 16;
+  const spanX = Math.max(1, maxX - minX);
+  const spanZ = Math.max(1, maxZ - minZ);
+  const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
+  const ox = (w - spanX * scale) * 0.5;
+  const oz = (h - spanZ * scale) * 0.5;
+  const toX = (x) => ox + (x - minX) * scale;
+  const toY = (z) => oz + (z - minZ) * scale;
+
+  // Main track loop
+  ctx.beginPath();
+  for (let i = 0; i < samples.length; i += 3) {
+    const px = toX(samples[i].x);
+    const py = toY(samples[i].z);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  // Outer pit lane highlight
+  ctx.beginPath();
+  let startedPit = false;
+  for (let i = 0; i < samples.length; i += 2) {
+    const s = samples[i];
+    if (s.t >= activeSpline.pitStartT && s.t <= activeSpline.pitEndT) {
+      const px = toX(s.x + s.nx * activeSpline.pitSide * (activeSpline.width * 0.5 + 7));
+      const py = toY(s.z + s.nz * activeSpline.pitSide * (activeSpline.width * 0.5 + 7));
+      if (!startedPit) {
+        ctx.moveTo(px, py);
+        startedPit = true;
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+  }
+  ctx.strokeStyle = '#10b981';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Cars
+  for (const car of cars) {
+    ctx.beginPath();
+    ctx.arc(toX(car.x), toY(car.z), car.isPlayer ? 4.5 : 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = car.isPlayer ? '#f43f5e' : car.color;
+    ctx.fill();
+    if (car.isPlayer) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   }
 }
 
@@ -515,6 +643,7 @@ function loop(now) {
           : computeAiInput(car, car.aiProfile, activeSpline, cars);
         stepCarPhysics(car, input, activeSpline, cars, FIXED_DT, raceTime);
       }
+      resolveCarCollisions(cars);
       accumulator -= FIXED_DT;
     }
 
@@ -537,6 +666,9 @@ function pauseRace() {
   gameState = 'PAUSED';
   keys.clear();
   audio.update(null, false);
+  const sens = profile.steerSensitivity ?? 0.65;
+  document.getElementById('pause-steer-sens').value = sens;
+  document.getElementById('pause-steer-val').textContent = Number(sens).toFixed(2);
   openDialog(pauseDialog);
 }
 
@@ -550,6 +682,9 @@ function resumeRace() {
 // Keyboard listeners
 window.addEventListener('keydown', (e) => {
   keys.add(e.code);
+  if (e.code === 'Space' && (gameState === 'RACING' || gameState === 'COUNTDOWN')) {
+    e.preventDefault();
+  }
   if (e.code === 'Escape' && (gameState === 'RACING' || gameState === 'COUNTDOWN')) {
     e.preventDefault();
     pauseRace();
@@ -661,6 +796,20 @@ document.getElementById('auto-shift-toggle').addEventListener('change', (e) => {
   profile.autoShift = e.target.checked;
   saveProfile(profile);
 });
+
+function setSteerSensitivity(val) {
+  const clamped = Math.max(0.3, Math.min(1.5, Number(val) || 0.65));
+  profile.steerSensitivity = clamped;
+  saveProfile(profile);
+  if (playerCar) playerCar.steerSensitivity = clamped;
+  document.getElementById('garage-steer-sens').value = clamped;
+  document.getElementById('garage-steer-val').textContent = clamped.toFixed(2);
+  document.getElementById('pause-steer-sens').value = clamped;
+  document.getElementById('pause-steer-val').textContent = clamped.toFixed(2);
+}
+
+document.getElementById('garage-steer-sens').addEventListener('input', (e) => setSteerSensitivity(e.target.value));
+document.getElementById('pause-steer-sens').addEventListener('input', (e) => setSteerSensitivity(e.target.value));
 
 document.getElementById('start-race-btn').addEventListener('click', startRace);
 document.getElementById('open-garage-btn').addEventListener('click', () => {

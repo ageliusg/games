@@ -29,6 +29,8 @@ export function computeCarSpec(profile) {
 
   const customRatios = profile.gearTuning?.ratios || BASE_GEAR_RATIOS;
   const finalDrive = profile.gearTuning?.finalDrive || BASE_FINAL_DRIVE;
+  const wingAngle = profile.aeroTuning?.wingAngle ?? 0.5;
+  const brakeBias = profile.aeroTuning?.brakeBias ?? 0.55;
 
   const spec = {
     peakTorque: eng.peakTorque,
@@ -39,11 +41,12 @@ export function computeCarSpec(profile) {
     gearRatios: trn.tunableGears ? [...customRatios] : [...BASE_GEAR_RATIOS],
     finalDrive: trn.tunableGears ? finalDrive : BASE_FINAL_DRIVE,
     baseGrip: tir.baseGrip,
-    brakeForce: tir.brakeForce,
+    brakeForce: tir.brakeForce * (1 + (brakeBias - 0.55) * 0.25),
+    brakeBias,
     coolingRate: tir.coolingRate,
     mass: aer.mass,
-    downforce: aer.downforce,
-    dragCoeff: aer.dragCoeff,
+    downforce: aer.downforce * (0.7 + wingAngle * 0.6),
+    dragCoeff: aer.dragCoeff * (0.88 + wingAngle * 0.24),
     fuelCapacity: fue.fuelCapacity,
     refuelRate: fue.refuelRate,
     wearMult: 1 - tireWhisperer * 0.1,
@@ -72,7 +75,8 @@ export function createCarState({
   startIdx = 0,
   lateralOffset = 0,
   isPlayer = false,
-  autoShift = false
+  autoShift = false,
+  steerSensitivity = 0.65
 }) {
   const s = spline.samples[startIdx];
   const yaw = Math.atan2(s.tx, s.tz);
@@ -86,6 +90,7 @@ export function createCarState({
     spec,
     isPlayer,
     autoShift,
+    steerSensitivity,
     x,
     z,
     vx: 0,
@@ -104,6 +109,7 @@ export function createCarState({
     compoundId,
     tireTemp: 68,
     tireHealth: 100,
+    damage: 0,
     fuel: spec.fuelCapacity,
     pitState: 'none',
     pitTimer: 0,
@@ -115,6 +121,9 @@ export function createCarState({
     lapStartTime: 0,
     bestLapTime: null,
     lastLapTime: null,
+    lapSplits: new Array(120).fill(null),
+    bestLapSplits: null,
+    currentDelta: null,
     finished: false,
     finishTime: null,
     wallHits: 0,
@@ -156,6 +165,7 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
       car.compoundId = car.pitTargetCompound || car.compoundId;
       car.tireHealth = 100;
       car.tireTemp = 72;
+      car.damage = 0;
       car.fuel = spec.fuelCapacity;
       car.pitState = 'exiting';
     }
@@ -203,15 +213,18 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
 
   const throttleInput = Math.max(0, Math.min(1, input.throttle || 0));
   const brakeInput = Math.max(0, Math.min(1, input.brake || 0));
+  const handbrakeInput = Math.max(0, Math.min(1, input.handbrake || 0));
   const steerInput = Math.max(-1, Math.min(1, input.steer || 0));
 
   car.throttle = throttleInput;
-  car.brake = brakeInput;
+  car.brake = Math.max(brakeInput, handbrakeInput);
 
-  // Steering angle smooths with speed sensitivity
-  const maxSteer = 0.52 / (1 + Math.abs(vForward) * 0.022);
+  // Speed-sensitive steering smoothed by user sensitivity (0.3 .. 1.5)
+  const sens = Math.max(0.3, Math.min(1.5, car.steerSensitivity || 0.65));
+  const maxSteer = (0.42 * sens) / (1 + Math.abs(vForward) * 0.032);
   const targetSteer = steerInput * maxSteer;
-  car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * 12);
+  const steerRate = 5.5 + sens * 3.5;
+  car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * steerRate);
 
   // RPM calculation from wheel speed + clutch slip at launch
   const ratio = spec.gearRatios[car.gear - 1] * spec.finalDrive;
@@ -245,15 +258,18 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
   const normalLoad = spec.mass * GRAVITY + downforceN;
   const tempFactor = getTempGripFactor(car.tireTemp, compound);
   const healthFactor = 0.55 + 0.45 * (car.tireHealth / 100);
-  const trailBonus = brakeInput > 0.1 && Math.abs(steerInput) > 0.1 ? 1 + spec.trailBrakeBonus : 1;
-  const maxTireForce = normalLoad * spec.baseGrip * compound.gripMult * tempFactor * healthFactor * trailBonus;
+  const damageGripFactor = 1 - (car.damage / 100) * 0.22;
+  const biasRotBonus = brakeInput > 0.1 && Math.abs(steerInput) > 0.1 ? (0.55 - (spec.brakeBias ?? 0.55)) * 0.45 : 0;
+  const trailBonus = brakeInput > 0.1 && Math.abs(steerInput) > 0.1 ? 1 + spec.trailBrakeBonus + biasRotBonus : 1;
+  const maxTireForce = normalLoad * spec.baseGrip * compound.gripMult * tempFactor * healthFactor * damageGripFactor * trailBonus;
 
   // Longitudinal forces
   let driveForce = 0;
   if (car.shiftTimer <= 0 && throttleInput > 0.01) {
     const fuelLimit = car.fuel > 0 ? 1.0 : 0.22;
+    const damagePower = 1 - (car.damage / 100) * 0.35;
     const torque = getTorqueAtRpm(car.rpm, spec.peakTorque, spec.redlineRpm);
-    driveForce = ((torque * ratio * 0.92) / WHEEL_RADIUS) * throttleInput * fuelLimit;
+    driveForce = ((torque * ratio * 0.92) / WHEEL_RADIUS) * throttleInput * fuelLimit * damagePower;
   }
 
   // Pit lane speed limiter
@@ -261,9 +277,10 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
     driveForce = Math.min(driveForce, -2500);
   }
 
-  // Engine braking + foot brake
+  // Engine braking + foot brake + handbrake/drift
   const engineBrake = throttleInput < 0.05 && vForward > 1 ? -180 * (car.gear * 0.6) : 0;
-  const brakeForce = vForward > 0.3 ? -brakeInput * spec.brakeForce : brakeInput > 0.1 ? -2200 * brakeInput : 0;
+  const effectiveBrake = Math.max(brakeInput, handbrakeInput * 0.85);
+  const brakeForce = vForward > 0.3 ? -effectiveBrake * spec.brakeForce : brakeInput > 0.1 ? -2200 * brakeInput : 0;
 
   // Aero drag + rolling resistance
   const slipstreamDragMult = car.inSlipstream ? Math.max(0.55, 0.78 - spec.slipstreamBonus * 0.15) : 1.0;
@@ -280,12 +297,17 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
 
   const halfW = spline.width * 0.5;
   const absLat = Math.abs(proj.lateral);
+  // Outer wall opens slightly before pitStartT so cars can steer smoothly into the pit entry
+  const inPitOpeningT =
+    proj.sample.t >= spline.pitStartT - 0.02 && proj.sample.t <= spline.pitEndT + 0.02;
   const inPitZoneT =
     proj.sample.t >= spline.pitStartT && proj.sample.t <= spline.pitEndT;
+  const inPitWallT =
+    proj.sample.t >= spline.pitStartT + 0.032 && proj.sample.t <= spline.pitEndT - 0.032;
   const inPitCorridor =
-    inPitZoneT &&
-    proj.lateral * spline.pitSide > halfW + 1.5 &&
-    proj.lateral * spline.pitSide < halfW + 12.0;
+    inPitOpeningT &&
+    proj.lateral * spline.pitSide > halfW + 1.4 &&
+    proj.lateral * spline.pitSide < halfW + 12.2;
 
   const deltaT = (spline.pitStartT - proj.sample.t + 1) % 1;
   car.distToPit = Math.round(deltaT * spline.totalLength);
@@ -300,7 +322,7 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
     const pitBoxT = (spline.pitStartT + spline.pitEndT) * 0.5;
     if (Math.abs(proj.sample.t - pitBoxT) < 0.018) {
       car.pitState = 'servicing';
-      car.pitTimer = 3.0;
+      car.pitTimer = 3.0 + (car.damage / 100) * 2.5;
       return;
     }
   }
@@ -311,9 +333,11 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
     longForce -= vForward * 420;
   }
 
-  // Lateral cornering force (bicycle-inspired slip damping)
-  const desiredLatGrip = -vLateral * spec.mass * 7.8;
-  const clampedLatForce = Math.max(-maxTireForce * offTrackDrag, Math.min(maxTireForce * offTrackDrag, desiredLatGrip));
+  // Lateral cornering force (handbrake reduces lateral grip for drifting)
+  const driftGripMult = handbrakeInput > 0.1 ? 0.62 : 1.0;
+  const driftDampMult = handbrakeInput > 0.1 ? 0.42 : 1.0;
+  const desiredLatGrip = -vLateral * spec.mass * 7.8 * driftDampMult;
+  const clampedLatForce = Math.max(-maxTireForce * offTrackDrag * driftGripMult, Math.min(maxTireForce * offTrackDrag * driftGripMult, desiredLatGrip));
 
   // Clamp longitudinal force to tire circle
   const clampedLongForce = Math.max(-maxTireForce, Math.min(maxTireForce, longForce));
@@ -327,8 +351,8 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
   car.vx += axWorld * dt;
   car.vz += azWorld * dt;
 
-  // Yaw dynamics from steering + speed
-  const turnAuthority = Math.min(1, car.speed / 5.5);
+  // Yaw dynamics from steering + speed (boosted yaw authority when handbrake drifting)
+  const turnAuthority = Math.min(1, car.speed / 5.5) * (handbrakeInput > 0.1 ? 1.32 : 1.0);
   const gripTurnScale = Math.min(1.05, (maxTireForce / (spec.mass * GRAVITY)) * 0.85);
   const targetYawRate = (vForward / 2.65) * Math.sin(car.steerAngle) * gripTurnScale;
   car.yawRate += (targetYawRate * turnAuthority - car.yawRate) * Math.min(1, dt * 10);
@@ -337,8 +361,36 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
   car.x += car.vx * dt;
   car.z += car.vz * dt;
 
-  // Barrier collision
-  const maxWallOffset = inPitZoneT && proj.lateral * spline.pitSide > 0 ? halfW + 12.2 : halfW + 4.8;
+  // Pit wall divider collision (separates raceway from outer pitlane/paddock)
+  const newProj = projectToTrack(spline, car.x, car.z, car.trackIdx);
+  if (inPitWallT) {
+    const pitWallCenter = halfW + 2.2;
+    const latOnPitSide = newProj.lateral * spline.pitSide;
+    // Check which side of the pit divider wall the car was on before this step
+    const prevOnPitSide = proj.lateral * spline.pitSide >= pitWallCenter;
+    if (!prevOnPitSide && latOnPitSide > pitWallCenter - 0.5) {
+      const excess = latOnPitSide - (pitWallCenter - 0.5);
+      car.x -= newProj.sample.nx * spline.pitSide * excess;
+      car.z -= newProj.sample.nz * spline.pitSide * excess;
+      const vn = car.vx * newProj.sample.nx + car.vz * newProj.sample.nz;
+      if (vn * spline.pitSide > 0) {
+        car.vx -= newProj.sample.nx * vn * 1.15;
+        car.vz -= newProj.sample.nz * vn * 1.15;
+      }
+    } else if (prevOnPitSide && latOnPitSide < pitWallCenter + 0.5) {
+      const excess = (pitWallCenter + 0.5) - latOnPitSide;
+      car.x += newProj.sample.nx * spline.pitSide * excess;
+      car.z += newProj.sample.nz * spline.pitSide * excess;
+      const vn = car.vx * newProj.sample.nx + car.vz * newProj.sample.nz;
+      if (vn * spline.pitSide < 0) {
+        car.vx -= newProj.sample.nx * vn * 1.15;
+        car.vz -= newProj.sample.nz * vn * 1.15;
+      }
+    }
+  }
+
+  // Outer barrier collision
+  const maxWallOffset = inPitOpeningT && newProj.lateral * spline.pitSide > 0 ? halfW + 12.0 : halfW + 4.8;
   if (Math.abs(proj.lateral) > maxWallOffset) {
     const sign = Math.sign(proj.lateral);
     const excess = Math.abs(proj.lateral) - maxWallOffset;
@@ -353,6 +405,9 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
       car.vz *= 0.82;
       if (Math.abs(vn) > 4) {
         car.wallHits += 1;
+        if (Math.abs(vn) > 6) {
+          car.damage = Math.min(100, car.damage + Math.min(28, (Math.abs(vn) - 5) * 1.6));
+        }
       }
     }
   }
@@ -373,16 +428,29 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
     car.fuel = Math.max(0, car.fuel - burnRate * dt);
   }
 
-  // Lap progress & lap completion
+  // Lap progress, live delta & lap completion
   const n = spline.sampleCount;
   car.progressT = car.trackIdx / n;
+  const elapsedLap = raceTime - car.lapStartTime;
+  const bucket = Math.min(119, Math.max(0, Math.floor(car.progressT * 120)));
+  if (car.lapSplits[bucket] === null && elapsedLap > 0.2) {
+    car.lapSplits[bucket] = elapsedLap;
+  }
+  if (car.bestLapSplits && car.bestLapSplits[bucket] !== null) {
+    car.currentDelta = elapsedLap - car.bestLapSplits[bucket];
+  } else {
+    car.currentDelta = null;
+  }
+
   if (prevIdx > n * 0.82 && car.trackIdx < n * 0.18) {
     const lapTime = raceTime - car.lapStartTime;
     if (lapTime > 4) {
       car.lastLapTime = lapTime;
       if (car.bestLapTime === null || lapTime < car.bestLapTime) {
         car.bestLapTime = lapTime;
+        car.bestLapSplits = [...car.lapSplits];
       }
+      car.lapSplits = new Array(120).fill(null);
       car.lapStartTime = raceTime;
       car.lap += 1;
       if (car.lap > spline.laps && !car.finished) {
@@ -395,4 +463,89 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
   }
 
   car.totalProgress = (car.lap - 1) + car.progressT;
+}
+
+export function resolveCarCollisions(cars) {
+  const AXLE_OFFSET = 1.15;
+  const RADIUS = 1.02;
+  const MIN_DIST = RADIUS * 2;
+  const MIN_DIST_SQ = MIN_DIST * MIN_DIST;
+
+  for (let i = 0; i < cars.length; i++) {
+    const a = cars[i];
+    if (a.pitState === 'servicing') continue;
+    const afx = Math.sin(a.yaw) * AXLE_OFFSET;
+    const afz = Math.cos(a.yaw) * AXLE_OFFSET;
+
+    for (let j = i + 1; j < cars.length; j++) {
+      const b = cars[j];
+      if (b.pitState === 'servicing') continue;
+      // Quick broadphase check
+      if (Math.abs(a.x - b.x) > 5.2 || Math.abs(a.z - b.z) > 5.2) continue;
+
+      const bfx = Math.sin(b.yaw) * AXLE_OFFSET;
+      const bfz = Math.cos(b.yaw) * AXLE_OFFSET;
+
+      const aCenters = [
+        [a.x + afx, a.z + afz],
+        [a.x - afx, a.z - afz]
+      ];
+      const bCenters = [
+        [b.x + bfx, b.z + bfz],
+        [b.x - bfx, b.z - bfz]
+      ];
+
+      let bestOverlap = 0;
+      let nx = 0;
+      let nz = 0;
+
+      for (const [ax, az] of aCenters) {
+        for (const [bx, bz] of bCenters) {
+          const dx = bx - ax;
+          const dz = bz - az;
+          const dSq = dx * dx + dz * dz;
+          if (dSq > 0.0001 && dSq < MIN_DIST_SQ) {
+            const dist = Math.sqrt(dSq);
+            const overlap = MIN_DIST - dist;
+            if (overlap > bestOverlap) {
+              bestOverlap = overlap;
+              nx = dx / dist;
+              nz = dz / dist;
+            }
+          }
+        }
+      }
+
+      if (bestOverlap > 0) {
+        const push = bestOverlap * 0.5;
+        a.x -= nx * push;
+        a.z -= nz * push;
+        b.x += nx * push;
+        b.z += nz * push;
+
+        const rvx = b.vx - a.vx;
+        const rvz = b.vz - a.vz;
+        const velAlongNormal = rvx * nx + rvz * nz;
+
+        if (velAlongNormal < 0) {
+          const restitution = 0.25;
+          const massA = a.spec.mass;
+          const massB = b.spec.mass;
+          const jImpulse = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
+
+          a.vx -= (jImpulse / massA) * nx;
+          a.vz -= (jImpulse / massA) * nz;
+          b.vx += (jImpulse / massB) * nx;
+          b.vz += (jImpulse / massB) * nz;
+
+          const impact = Math.abs(velAlongNormal);
+          if (impact > 8) {
+            const dmg = Math.min(14, (impact - 7) * 1.4);
+            a.damage = Math.min(100, (a.damage || 0) + dmg);
+            b.damage = Math.min(100, (b.damage || 0) + dmg);
+          }
+        }
+      }
+    }
+  }
 }

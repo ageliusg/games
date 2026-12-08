@@ -119,8 +119,8 @@ export const TRACKS = [
     width: 16,
     basePurse: 1800,
     xpBase: 200,
-    pitStartT: 0.81,
-    pitEndT: 0.97,
+    pitStartT: 0.835,
+    pitEndT: 0.975,
     pitSide: -1,
     points: [
       [130, 0],
@@ -144,8 +144,8 @@ export const TRACKS = [
     width: 16,
     basePurse: 3600,
     xpBase: 360,
-    pitStartT: 0.82,
-    pitEndT: 0.97,
+    pitStartT: 0.84,
+    pitEndT: 0.975,
     pitSide: -1,
     points: [
       [185, 0],
@@ -172,8 +172,8 @@ export const TRACKS = [
     width: 18,
     basePurse: 6800,
     xpBase: 600,
-    pitStartT: 0.83,
-    pitEndT: 0.97,
+    pitStartT: 0.84,
+    pitEndT: 0.975,
     pitSide: -1,
     points: [
       [245, 0],

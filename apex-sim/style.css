@@ -540,6 +540,9 @@ h3 { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
   font-weight: 800;
 }
 
+.hud-value.delta-fast { color: var(--ok); }
+.hud-value.delta-slow { color: var(--danger); }
+
 .hud-actions {
   display: flex;
   gap: 6px;
@@ -738,6 +741,18 @@ h3 { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
   font-size: 10px;
   color: var(--muted);
   margin-top: 3px;
+}
+
+.minimap-canvas {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  width: 170px;
+  height: 140px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  pointer-events: none;
 }
 
 /* Mobile Touch Controls */

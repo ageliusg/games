@@ -132,8 +132,8 @@ export class RaceRenderer {
         const s = samples[i % sampleCount];
         const inPitOpening =
           side === spline.pitSide &&
-          s.t >= spline.pitStartT - 0.015 &&
-          s.t <= spline.pitEndT + 0.015;
+          s.t >= spline.pitStartT - 0.02 &&
+          s.t <= spline.pitEndT + 0.02;
         const railOffset = inPitOpening ? halfW + 12.4 : halfW + 5.0;
         const rx = s.x + s.nx * side * railOffset;
         const rz = s.z + s.nz * side * railOffset;
@@ -150,6 +150,33 @@ export class RaceRenderer {
       railGeo.computeVertexNormals();
       const railMat = new THREE.MeshLambertMaterial({ color: '#475569', side: THREE.DoubleSide });
       this.trackGroup.add(new THREE.Mesh(railGeo, railMat));
+    }
+
+    // 3b. F1 Pit Wall Divider separating raceway from outer pitlane/paddock
+    const divPos = [];
+    const divIdx = [];
+    let divCount = 0;
+    for (let i = 0; i < sampleCount; i++) {
+      const s = samples[i];
+      if (s.t >= spline.pitStartT + 0.032 && s.t <= spline.pitEndT - 0.032) {
+        const wx = s.x + s.nx * spline.pitSide * (halfW + 2.2);
+        const wz = s.z + s.nz * spline.pitSide * (halfW + 2.2);
+        divPos.push(wx, 0, wz);
+        divPos.push(wx, 1.15, wz);
+        if (divCount > 0) {
+          const b = (divCount - 1) * 2;
+          divIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+        divCount++;
+      }
+    }
+    if (divCount > 1) {
+      const divGeo = new THREE.BufferGeometry();
+      divGeo.setAttribute('position', new THREE.Float32BufferAttribute(divPos, 3));
+      divGeo.setIndex(divIdx);
+      divGeo.computeVertexNormals();
+      const divMat = new THREE.MeshLambertMaterial({ color: '#ef4444', side: THREE.DoubleSide });
+      this.trackGroup.add(new THREE.Mesh(divGeo, divMat));
     }
 
     // 4. Outer F1 pit lane corridor, pit wall divider, entry gantry, garages & pit box beacon
