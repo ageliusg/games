@@ -176,7 +176,10 @@
       </section>
 
       <footer class="modal-actions">
-        <a href="../index.html" class="btn secondary">ARCADE HUB</a>
+        <div class="action-group">
+          <a href="../index.html" class="btn secondary">ARCADE HUB</a>
+          <button id="open-help-btn" type="button" class="btn secondary">HOW TO PLAY</button>
+        </div>
         <div class="action-group">
           <button id="open-skills-btn" type="button" class="btn secondary">
             DRIVER SKILLS <span id="ui-sp-badge" class="badge hidden">0</span>
@@ -277,6 +280,30 @@
       <footer class="modal-actions">
         <button id="results-garage-btn" type="button" class="btn secondary">GARAGE</button>
         <button id="results-menu-btn" type="button" class="btn primary">CONTINUE</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- FIRST-RUN WALKTHROUGH & INSTRUCTIONS DIALOG -->
+  <dialog id="onboarding-dialog" aria-labelledby="onboarding-title">
+    <div class="modal-shell narrow">
+      <header class="modal-header">
+        <div>
+          <p id="onboarding-step-label" class="eyebrow">DRIVER BRIEFING 1 / 4</p>
+          <h2 id="onboarding-title">CONTROLS &amp; DRIVING</h2>
+        </div>
+      </header>
+
+      <div id="onboarding-body" class="onboarding-body"></div>
+
+      <div id="onboarding-dots" class="onboarding-dots"></div>
+
+      <footer class="modal-actions">
+        <button id="onboarding-skip-btn" type="button" class="btn secondary">SKIP</button>
+        <div class="action-group">
+          <button id="onboarding-prev-btn" type="button" class="btn secondary">BACK</button>
+          <button id="onboarding-next-btn" type="button" class="btn primary">NEXT</button>
+        </div>
       </footer>
     </div>
   </dialog>

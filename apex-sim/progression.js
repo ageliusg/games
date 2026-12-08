@@ -19,6 +19,7 @@ export function createDefaultProfile() {
     skillPoints: 0,
     autoShift: false,
     steerSensitivity: 0.65,
+    hasSeenOnboarding: false,
     ownedParts: ['eng_0', 'trn_0', 'tir_0', 'aer_0', 'fue_0'],
     equippedParts: {
       engine: 'eng_0',

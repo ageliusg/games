@@ -755,6 +755,57 @@ h3 { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
   pointer-events: none;
 }
 
+/* Onboarding Walkthrough */
+.onboarding-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.onboarding-body strong {
+  color: var(--text);
+}
+
+.onboarding-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.onboarding-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.onboarding-card-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.onboarding-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.onboarding-dot {
+  width: 24px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.onboarding-dot.active {
+  background: var(--accent);
+}
+
 /* Mobile Touch Controls */
 .touch-controls {
   position: fixed;

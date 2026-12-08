@@ -42,6 +42,7 @@ const garageDialog = document.getElementById('garage-dialog');
 const skillsDialog = document.getElementById('skills-dialog');
 const resultsDialog = document.getElementById('results-dialog');
 const pauseDialog = document.getElementById('pause-dialog');
+const onboardingDialog = document.getElementById('onboarding-dialog');
 const hudEl = document.getElementById('hud');
 const touchEl = document.getElementById('touch-controls');
 
@@ -905,8 +906,135 @@ document.getElementById('results-garage-btn').addEventListener('click', () => {
   openDialog(garageDialog);
 });
 
+const ONBOARDING_STEPS = [
+  {
+    title: 'CONTROLS & DRIVING',
+    html: `
+      <p>Drive against 5 AI rivals with real torque curves, tire grip, and car-to-car contact.</p>
+      <div class="onboarding-grid">
+        <div class="onboarding-card">
+          <div class="onboarding-card-title">THROTTLE &amp; STEER</div>
+          <div><strong>W / ↑</strong> Gas &nbsp;|&nbsp; <strong>S / ↓</strong> Brake</div>
+          <div><strong>A / D</strong> or <strong>← / →</strong> Steer</div>
+          <div><strong>Space</strong> Handbrake / Drift</div>
+        </div>
+        <div class="onboarding-card">
+          <div class="onboarding-card-title">GEARBOX &amp; VIEWS</div>
+          <div><strong>Shift / E</strong> Upshift &nbsp;|&nbsp; <strong>Ctrl / Q</strong> Downshift</div>
+          <div><strong>C</strong> Chase / Hood Cam &nbsp;|&nbsp; <strong>Esc</strong> Pause</div>
+          <div>Toggle <strong>Auto-Clutch</strong> or <strong>Steering Sensitivity</strong> in Garage or Pause.</div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: 'TIRE STRATEGY & WEATHER',
+    html: `
+      <p>Track conditions shift from <strong>SUNNY</strong> to <strong>OVERCAST</strong>, <strong>RAIN</strong>, and <strong>STORM</strong>. Match your compound to track wetness:</p>
+      <div class="onboarding-grid">
+        <div class="onboarding-card">
+          <div class="onboarding-card-title">DRY SLICKS (SOFT / MED / HARD)</div>
+          <div>Fastest on dry asphalt (70-105°C optimal window). Lose up to 58% grip in heavy rain.</div>
+        </div>
+        <div class="onboarding-card">
+          <div class="onboarding-card-title">WET TIRES (INTER / WET)</div>
+          <div><strong>INTER</strong> handles damp &amp; rain. <strong>WET</strong> handles storms. Both wear fast on dry track.</div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: 'OUTER F1 PIT LANE & DAMAGE',
+    html: `
+      <p>Hard wall impacts or heavy shunts add mechanical <strong>DMG</strong>, cutting engine power and grip.</p>
+      <div class="onboarding-grid">
+        <div class="onboarding-card">
+          <div class="onboarding-card-title">HOW TO PIT</div>
+          <div>Press <strong>P</strong> anytime to see distance to Pit Entry and pick your next tire compound.</div>
+        </div>
+        <div class="onboarding-card">
+          <div class="onboarding-card-title">PIT ENTRY (OUTER LEFT)</div>
+          <div>On the main straight, steer left through the green pit arch outside the red pit wall to refuel, change tires, and repair damage.</div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: 'UPGRADES, TUNING & SKILLS',
+    html: `
+      <p>Earn <strong>Cash</strong> and <strong>XP</strong> from race finishes, fastest laps, and clean driving.</p>
+      <div class="onboarding-grid">
+        <div class="onboarding-card">
+          <div class="onboarding-card-title">GARAGE &amp; TUNING</div>
+          <div>Buy level-gated Engine, Transmission, Tire, Aero, and Fuel upgrades. Tune <strong>Wing Angle</strong>, <strong>Brake Bias</strong>, and <strong>Gear Ratios</strong>.</div>
+        </div>
+        <div class="onboarding-card">
+          <div class="onboarding-card-title">DRIVER SKILLS</div>
+          <div>Each level up grants <strong>1 Skill Point</strong> for Tire Whisperer, Fuel Saver, Quick Shift, Trail-Braking, and Slipstream Mastery.</div>
+        </div>
+      </div>
+    `
+  }
+];
+
+let onboardingIdx = 0;
+
+function renderOnboardingStep() {
+  const step = ONBOARDING_STEPS[onboardingIdx];
+  document.getElementById('onboarding-step-label').textContent = `DRIVER BRIEFING ${onboardingIdx + 1} / ${ONBOARDING_STEPS.length}`;
+  document.getElementById('onboarding-title').textContent = step.title;
+  document.getElementById('onboarding-body').innerHTML = step.html;
+
+  const dots = document.getElementById('onboarding-dots');
+  dots.innerHTML = ONBOARDING_STEPS.map((_, i) => `<span class="onboarding-dot${i === onboardingIdx ? ' active' : ''}"></span>`).join('');
+
+  document.getElementById('onboarding-prev-btn').disabled = onboardingIdx === 0;
+  document.getElementById('onboarding-next-btn').textContent =
+    onboardingIdx === ONBOARDING_STEPS.length - 1 ? "LET'S RACE" : 'NEXT';
+}
+
+function openOnboarding() {
+  onboardingIdx = 0;
+  renderOnboardingStep();
+  closeDialog(menuDialog);
+  openDialog(onboardingDialog);
+}
+
+function finishOnboarding() {
+  profile.hasSeenOnboarding = true;
+  saveProfile(profile);
+  closeDialog(onboardingDialog);
+  refreshMenuUI();
+  openDialog(menuDialog);
+}
+
+document.getElementById('open-help-btn').addEventListener('click', openOnboarding);
+document.getElementById('onboarding-skip-btn').addEventListener('click', finishOnboarding);
+document.getElementById('onboarding-prev-btn').addEventListener('click', () => {
+  if (onboardingIdx > 0) {
+    onboardingIdx -= 1;
+    renderOnboardingStep();
+  }
+});
+document.getElementById('onboarding-next-btn').addEventListener('click', () => {
+  if (onboardingIdx < ONBOARDING_STEPS.length - 1) {
+    onboardingIdx += 1;
+    renderOnboardingStep();
+  } else {
+    finishOnboarding();
+  }
+});
+onboardingDialog.addEventListener('cancel', (e) => {
+  e.preventDefault();
+  finishOnboarding();
+});
+
 // Boot
 renderer.buildTrack(activeSpline);
 refreshMenuUI();
-openDialog(menuDialog);
+if (!profile.hasSeenOnboarding) {
+  openOnboarding();
+} else {
+  openDialog(menuDialog);
+}
 requestAnimationFrame(loop);
