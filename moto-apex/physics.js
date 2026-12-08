@@ -4,6 +4,7 @@ import {
   PARTS_CATALOG,
   POWER_MAPS,
   TIRE_COMPOUNDS,
+  WEATHER_MODES,
   projectToTrack
 } from './data.js';
 
@@ -172,7 +173,7 @@ function getEngineTorque(rpm, spec, mapMult) {
   return spec.peakTorque * Math.max(0.2, curve) * mapMult;
 }
 
-export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, totalLaps) {
+export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, totalLaps, weatherId = 'dry') {
   if (bike.finished) {
     bike.speed *= Math.max(0, 1 - dt * 1.4);
     bike.leanAngle *= Math.max(0, 1 - dt * 4);
@@ -271,7 +272,15 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
       (bike.speed < 25 && bike.throttle > 0.8))
   );
 
-  // Tire temp & grip calculation
+  // Tire temp, weather & grip calculation
+  const weather = WEATHER_MODES[weatherId] || WEATHER_MODES.dry;
+  const isWetTrack = weatherId === 'wet' || weatherId === 'damp';
+  const compoundGrip = weatherId === 'wet'
+    ? (compound.wetGripMult ?? 0.60)
+    : weatherId === 'damp'
+      ? (compound.id === 'wet' ? 1.08 : compound.gripMult * 0.84)
+      : compound.gripMult;
+
   const tempDiff = bike.tireTemp < compound.optimalMin
     ? (compound.optimalMin - bike.tireTemp) / 40
     : bike.tireTemp > compound.optimalMax
@@ -280,7 +289,7 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
   const tempPenalty = clamp(1 - tempDiff * 0.18, 0.72, 1.0);
   const wearGrip = 0.74 + 0.26 * (bike.tireHealth / 100);
   const kerbFactor = bike.offTrack ? 0.68 * spec.kerbStability : 1.0;
-  const totalGrip = spec.baseGrip * compound.gripMult * tempPenalty * wearGrip * kerbFactor;
+  const totalGrip = spec.baseGrip * compoundGrip * weather.trackGrip * tempPenalty * wearGrip * kerbFactor;
 
   // Max safe lean cap when Assist ON
   let maxAllowedLean = spec.maxLeanRad;
@@ -428,12 +437,15 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
   const demandRatio = maxLatAccel > 0 ? desiredLatAccel / maxLatAccel : 0;
   bike.lateralSlip = clamp(Math.max(0, demandRatio - 0.82) * 2.2, 0, 1);
 
-  const heatGen = (leanRatio * 8.5 + bike.brake * 6.0 + bike.lateralSlip * 14) * compound.heatRate;
-  const cooling = (bike.tireTemp - 58) * 0.065 * spec.coolingRate * (0.4 + bike.speed / 80);
+  const dryWetHeatMult = !isWetTrack && compound.dryHeatMult ? compound.dryHeatMult : 1.0;
+  const dryWetWearMult = !isWetTrack && compound.dryWearMult ? compound.dryWearMult : 1.0;
+
+  const heatGen = (leanRatio * 8.5 + bike.brake * 6.0 + bike.lateralSlip * 14) * compound.heatRate * dryWetHeatMult;
+  const cooling = (bike.tireTemp - 58) * 0.065 * spec.coolingRate * weather.coolMult * (0.4 + bike.speed / 80);
   bike.tireTemp = clamp(bike.tireTemp + (heatGen - cooling) * dt, 45, 138);
 
   const wearPerSec = (0.045 + leanRatio * 0.14 + bike.lateralSlip * 0.35 + bike.brake * 0.08) *
-    compound.wearRate * spec.tireWearMult;
+    compound.wearRate * dryWetWearMult * spec.tireWearMult;
   bike.tireHealth = clamp(bike.tireHealth - wearPerSec * dt, 5, 100);
 
   // Fuel consumption (no pit refuel in MotoGP)
@@ -449,12 +461,13 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
 
   const halfW = spline.width * 0.5;
   const inPitSpan = bike.progressT >= spline.pitStartT && bike.progressT <= spline.pitEndT;
+  const inPitEntryMouth = bike.progressT >= spline.pitStartT && bike.progressT <= spline.pitStartT + 0.04;
   const inPitWallSpan = bike.progressT >= spline.pitStartT + 0.028 && bike.progressT <= spline.pitEndT - 0.028;
   const pitBoxT = (spline.pitStartT + spline.pitEndT) * 0.5;
-  const onPitSide = proj.lateral * spline.pitSide > halfW + 0.6;
+  const onPitSide = proj.lateral * spline.pitSide > halfW + 0.8;
 
-  // Pit lane state transitions
-  if (bike.pitState === 'requested' && inPitSpan && onPitSide) {
+  // Pit lane state transitions (auto-accept clean entry at pit mouth even if P was not pressed)
+  if ((bike.pitState === 'requested' && inPitSpan && onPitSide) || (bike.pitState === 'none' && inPitEntryMouth && onPitSide)) {
     bike.pitState = 'in_lane';
   }
   if (bike.pitState === 'in_lane' && Math.abs(bike.progressT - pitBoxT) < 0.015) {
@@ -465,18 +478,22 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
     bike.pitState = 'none';
   }
 
-  // Pit wall separator collision between race track and pit lane
+  // Smooth pit wall separator collision between race track and pit lane
   if (inPitWallSpan) {
     const wallTrackEdge = spline.pitSide * (halfW + 0.95);
     const wallPitEdge = spline.pitSide * (halfW + 1.65);
     const inPitLaneNow = bike.pitState === 'in_lane' || bike.pitState === 'exiting';
+    const trackYaw = Math.atan2(proj.sample.tx, proj.sample.tz);
     if (!inPitLaneNow && proj.lateral * spline.pitSide > halfW + 0.95) {
       bike.x = proj.sample.x + proj.sample.nx * wallTrackEdge;
       bike.z = proj.sample.z + proj.sample.nz * wallTrackEdge;
-      bike.speed *= 0.82;
+      bike.yaw = trackYaw;
+      bike.speed *= 0.92;
     } else if (inPitLaneNow && proj.lateral * spline.pitSide < halfW + 1.65) {
       bike.x = proj.sample.x + proj.sample.nx * wallPitEdge;
       bike.z = proj.sample.z + proj.sample.nz * wallPitEdge;
+      bike.yaw = trackYaw;
+      bike.speed *= 0.94;
     }
   }
 

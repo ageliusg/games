@@ -22,6 +22,7 @@ export function createDefaultProfile() {
     autoShift: true,
     steerSensitivity: 1.0,
     raceMode: 'sprint',
+    weatherMode: 'dry', // dry | wet | dynamic
     startCompound: 'medium',
     ownedParts: ['eng_0', 'trn_0', 'chs_0', 'aer_0', 'brk_0'],
     equippedParts: {

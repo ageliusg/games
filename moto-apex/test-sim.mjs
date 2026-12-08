@@ -164,6 +164,23 @@ bB.x = 0.8; bB.z = 0; bB.vx = 0; bB.vz = 0;
 resolveBikeCollisions([bA, bB]);
 assert.ok(Math.hypot(bB.x - bA.x, bB.z - bA.z) > 1.2, 'Overlapping bikes must be pushed apart');
 
+// 7. Weather & tire strategy: AI on slicks in wet weather should request pit for wet tires
+const wetAi = createBikeState({
+  id: 'ai_wet',
+  name: 'AI Wet',
+  color: '#38bdf8',
+  spec,
+  compoundId: 'medium',
+  spline,
+  startIdx: 10,
+  lateralOffset: 0,
+  isPlayer: false,
+  autoShift: true
+});
+computeAiInput(wetAi, { skill: 0.95, aggression: 0.8 }, spline, [wetAi], 'wet');
+assert.equal(wetAi.pitState, 'requested', 'AI on slicks should request pit stop in wet weather');
+assert.equal(wetAi.pitTargetCompound, 'wet', 'AI should target wet tires in heavy rain');
+
 console.log('ALL MOTO APEX TESTS PASSED:', {
   speedMs: Number(player.speed.toFixed(2)),
   leanDeg: Number(((Math.abs(player.leanAngle) * 180) / Math.PI).toFixed(1)),

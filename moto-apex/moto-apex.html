@@ -42,6 +42,10 @@
           <span class="hud-label">LEAN</span>
           <span id="hud-lean" class="hud-value mono">0°</span>
         </div>
+        <div class="hud-stat">
+          <span class="hud-label">TRACK</span>
+          <span id="hud-weather" class="hud-value mono">DRY</span>
+        </div>
       </div>
 
       <div class="hud-actions">
@@ -66,6 +70,7 @@
         <button type="button" class="comp-btn" data-pit-comp="soft">SOFT</button>
         <button type="button" class="comp-btn active" data-pit-comp="medium">MED</button>
         <button type="button" class="comp-btn" data-pit-comp="hard">HARD</button>
+        <button type="button" class="comp-btn" data-pit-comp="wet">WET</button>
       </div>
     </div>
 
@@ -154,6 +159,12 @@
           <button type="button" class="comp-btn active" data-race-mode="sprint">SPRINT (50%)</button>
           <button type="button" class="comp-btn" data-race-mode="gp">GRAND PRIX (100%)</button>
         </div>
+        <div class="compound-picker">
+          <span>WEATHER:</span>
+          <button type="button" class="comp-btn active" data-weather-mode="dry">DRY</button>
+          <button type="button" class="comp-btn" data-weather-mode="wet">WET</button>
+          <button type="button" class="comp-btn" data-weather-mode="dynamic">DYNAMIC</button>
+        </div>
         <label class="toggle-label">
           <input id="menu-assist-toggle" type="checkbox" checked>
           <span>Riding Assist (Anti-Lowside / Auto-Tuck)</span>
@@ -209,6 +220,7 @@
           <button type="button" class="comp-btn" data-start-comp="soft">SOFT</button>
           <button type="button" class="comp-btn active" data-start-comp="medium">MEDIUM</button>
           <button type="button" class="comp-btn" data-start-comp="hard">HARD</button>
+          <button type="button" class="comp-btn" data-start-comp="wet">WET</button>
         </div>
         <label class="toggle-label">
           <input id="garage-assist-toggle" type="checkbox" checked>

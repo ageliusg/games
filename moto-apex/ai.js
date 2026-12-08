@@ -1,16 +1,18 @@
-export function computeAiInput(bike, aiProfile, spline, allBikes) {
+export function computeAiInput(bike, aiProfile, spline, allBikes, weatherId = 'dry') {
   const n = spline.sampleCount;
   const halfW = spline.width * 0.5;
 
-  // Pit stop decision if at least 2 laps remain
+  // Pit stop decision for wear/fuel OR weather tire mismatch
   const lapsRemaining = spline.laps - bike.lap + 1;
+  const wrongTireForWet = weatherId === 'wet' && bike.compoundId !== 'wet';
+  const wrongTireForDry = weatherId === 'dry' && bike.compoundId === 'wet';
   if (
     bike.pitState === 'none' &&
     lapsRemaining >= 2 &&
-    (bike.fuel < 3.5 || bike.tireHealth < 26)
+    (bike.fuel < 3.5 || bike.tireHealth < 26 || wrongTireForWet || wrongTireForDry)
   ) {
     bike.pitState = 'requested';
-    bike.pitTargetCompound = lapsRemaining <= 4 ? 'soft' : 'medium';
+    bike.pitTargetCompound = weatherId === 'wet' ? 'wet' : (lapsRemaining <= 4 ? 'soft' : 'medium');
   }
 
   // Target lateral offset: pit lane vs racing line + overtaking
@@ -75,7 +77,8 @@ export function computeAiInput(bike, aiProfile, spline, allBikes) {
     }
   }
 
-  const gripScale = Math.sqrt(bike.spec.baseGrip / 1.18);
+  const weatherSpeedMult = weatherId === 'wet' && bike.compoundId !== 'wet' ? 0.78 : weatherId === 'damp' ? 0.92 : 1.0;
+  const gripScale = Math.sqrt(bike.spec.baseGrip / 1.18) * weatherSpeedMult;
   const cornerSpeedLimit = maxCurvature > 0.002
     ? Math.min(92, (2.35 / Math.sqrt(maxCurvature)) * gripScale * aiProfile.skill)
     : 96;

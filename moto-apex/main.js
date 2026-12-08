@@ -7,6 +7,7 @@ import {
   RACE_MODES,
   SKILLS_CATALOG,
   TRACKS,
+  WEATHER_MODES,
   buildTrackSpline
 } from './data.js';
 import {
@@ -44,6 +45,10 @@ let raceState = 'menu'; // menu | countdown | racing | paused | finished
 let countdownTimer = 0;
 let raceTime = 0;
 let totalLaps = 5;
+let currentWeather = 'dry';
+let weatherSchedule = ['dry', 'damp', 'wet'];
+let weatherAlertTimer = 0;
+let weatherAlertText = '';
 let lastFrameTime = performance.now();
 
 const keys = new Set();
@@ -100,6 +105,9 @@ function updateMenuUI() {
 
   document.querySelectorAll('[data-race-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.raceMode === profile.raceMode);
+  });
+  document.querySelectorAll('[data-weather-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.weatherMode === (profile.weatherMode || 'dry'));
   });
 
   const trackList = document.getElementById('track-list');
@@ -380,6 +388,21 @@ function startRace() {
   raceTime = 0;
   countdownTimer = 3.2;
   raceState = 'countdown';
+  const dynamicPatterns = [
+    ['dry', 'damp', 'wet'],
+    ['wet', 'damp', 'dry'],
+    ['dry', 'damp', 'dry'],
+    ['damp', 'wet', 'damp']
+  ];
+  weatherSchedule = dynamicPatterns[Math.floor(Math.random() * dynamicPatterns.length)];
+  currentWeather = profile.weatherMode === 'wet'
+    ? 'wet'
+    : profile.weatherMode === 'dynamic'
+      ? weatherSchedule[0]
+      : 'dry';
+  weatherAlertTimer = 0;
+  weatherAlertText = '';
+  renderer.setWeather(currentWeather);
 
   menuDialog.close();
   garageDialog.close();
@@ -521,6 +544,10 @@ function updateHUD() {
 
   const leanDeg = Math.round(Math.abs((player.leanAngle * 180) / Math.PI));
   document.getElementById('hud-lean').textContent = `${leanDeg}°`;
+  const wInfo = WEATHER_MODES[currentWeather] || WEATHER_MODES.dry;
+  const wEl = document.getElementById('hud-weather');
+  wEl.textContent = wInfo.name;
+  wEl.style.color = currentWeather === 'wet' ? '#38bdf8' : currentWeather === 'damp' ? '#eab308' : '#22c55e';
 
   document.getElementById('hud-draft').classList.toggle('hidden', !player.inDraft);
   document.getElementById('hud-rhd').classList.toggle('hidden', !player.rideHeightActive);
@@ -563,6 +590,9 @@ function updateHUD() {
 
   if (player.crashTimer > 0) {
     raceBanner.textContent = player.crashReason || 'CRASH RECOVERY';
+    raceBanner.classList.remove('hidden');
+  } else if (weatherAlertTimer > 0) {
+    raceBanner.textContent = weatherAlertText;
     raceBanner.classList.remove('hidden');
   } else if (raceState === 'racing') {
     raceBanner.classList.add('hidden');
@@ -616,13 +646,33 @@ function loop(now) {
     updateHUD();
   } else if (raceState === 'racing') {
     raceTime += dt;
+    if (weatherAlertTimer > 0) weatherAlertTimer = Math.max(0, weatherAlertTimer - dt);
+
+    // Dynamic weather progression using randomized race pattern
+    if (profile.weatherMode === 'dynamic') {
+      const raceProg = (player.lap - 1 + player.progressT) / Math.max(1, totalLaps);
+      let nextWeather = weatherSchedule[0];
+      if (raceProg > 0.55) nextWeather = weatherSchedule[2];
+      else if (raceProg > 0.25) nextWeather = weatherSchedule[1];
+      if (nextWeather !== currentWeather) {
+        currentWeather = nextWeather;
+        renderer.setWeather(currentWeather);
+        weatherAlertTimer = 3.2;
+        weatherAlertText = currentWeather === 'wet'
+          ? 'HEAVY RAIN! PIT FOR WET TIRES [P]'
+          : currentWeather === 'dry'
+            ? 'TRACK DRYING OUT - PIT FOR SLICKS [P]'
+            : 'WEATHER SHIFTING - TRACK DAMP';
+      }
+    }
+
     const prevGear = player.gear;
 
     for (const b of bikes) {
       const input = b.isPlayer
         ? getPlayerInput()
-        : computeAiInput(b, AI_PROFILES.find((a) => a.id === b.id), activeSpline, bikes);
-      stepBikePhysics(b, input, activeSpline, bikes, dt, raceTime, totalLaps);
+        : computeAiInput(b, AI_PROFILES.find((a) => a.id === b.id), activeSpline, bikes, currentWeather);
+      stepBikePhysics(b, input, activeSpline, bikes, dt, raceTime, totalLaps, currentWeather);
     }
 
     resolveBikeCollisions(bikes);
@@ -647,6 +697,21 @@ function loop(now) {
 // Input & UI Event Listeners
 window.addEventListener('resize', () => renderer.resize());
 
+function togglePause() {
+  if (raceState === 'racing') {
+    raceState = 'paused';
+    audio.update(player, false);
+    document.getElementById('pause-assist-toggle').checked = profile.assistMode !== false;
+    document.getElementById('pause-steer-sens').value = profile.steerSensitivity;
+    document.getElementById('pause-steer-val').textContent = Number(profile.steerSensitivity).toFixed(2);
+    if (!pauseDialog.open) pauseDialog.showModal();
+  } else if (raceState === 'paused') {
+    if (pauseDialog.open) pauseDialog.close();
+    lastFrameTime = performance.now();
+    raceState = 'racing';
+  }
+}
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') pendingShiftUp = true;
@@ -665,19 +730,19 @@ window.addEventListener('keydown', (e) => {
     audio.setMuted(!audio.muted);
     document.getElementById('btn-mute').textContent = audio.muted ? 'MUTED' : 'AUDIO';
   }
-  if (e.code === 'Escape') {
-    if (raceState === 'racing') {
-      raceState = 'paused';
-      audio.update(player, false);
-      document.getElementById('pause-assist-toggle').checked = profile.assistMode !== false;
-      document.getElementById('pause-steer-sens').value = profile.steerSensitivity;
-      document.getElementById('pause-steer-val').textContent = Number(profile.steerSensitivity).toFixed(2);
-      pauseDialog.showModal();
-    } else if (raceState === 'paused') {
-      pauseDialog.close();
-      raceState = 'racing';
-    }
+  if (e.code === 'Escape' && (raceState === 'racing' || raceState === 'paused')) {
+    e.preventDefault();
+    togglePause();
   }
+});
+
+// Prevent native dialog Escape cancel from desyncing raceState
+pauseDialog.addEventListener('cancel', (e) => {
+  e.preventDefault();
+  if (raceState === 'paused') togglePause();
+});
+menuDialog.addEventListener('cancel', (e) => {
+  e.preventDefault();
 });
 
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -730,20 +795,21 @@ document.getElementById('btn-mute').addEventListener('click', () => {
   document.getElementById('btn-mute').textContent = audio.muted ? 'MUTED' : 'AUDIO';
 });
 document.getElementById('btn-pause').addEventListener('click', () => {
-  if (raceState === 'racing') {
-    raceState = 'paused';
-    audio.update(player, false);
-    document.getElementById('pause-assist-toggle').checked = profile.assistMode !== false;
-    document.getElementById('pause-steer-sens').value = profile.steerSensitivity;
-    document.getElementById('pause-steer-val').textContent = Number(profile.steerSensitivity).toFixed(2);
-    pauseDialog.showModal();
-  }
+  if (raceState === 'racing' || raceState === 'paused') togglePause();
 });
 
 // Menu & Dialog Buttons
 document.querySelectorAll('[data-race-mode]').forEach((btn) => {
   btn.addEventListener('click', () => {
     profile.raceMode = btn.dataset.raceMode;
+    saveProfile(profile);
+    updateMenuUI();
+  });
+});
+
+document.querySelectorAll('[data-weather-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    profile.weatherMode = btn.dataset.weatherMode;
     saveProfile(profile);
     updateMenuUI();
   });
@@ -813,8 +879,7 @@ document.getElementById('close-skills-btn').addEventListener('click', () => {
 document.getElementById('start-race-btn').addEventListener('click', startRace);
 
 document.getElementById('resume-race-btn').addEventListener('click', () => {
-  pauseDialog.close();
-  raceState = 'racing';
+  if (raceState === 'paused') togglePause();
 });
 document.getElementById('restart-race-btn').addEventListener('click', startRace);
 document.getElementById('quit-to-menu-btn').addEventListener('click', () => {

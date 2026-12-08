@@ -272,7 +272,133 @@ export class MotoRenderer {
     this.scene.add(this.trackGroup);
 
     this.bikeMeshes = new Map();
+    this.roadMat = null;
+    this.weatherId = 'dry';
+    this.rainPoints = null;
+    this.crowdMeshes = [];
+    this.crowdTime = 0;
+
     this._setupLights();
+    this._setupRain();
+  }
+
+  _setupRain() {
+    const count = 900;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 60;
+      positions[i * 3 + 1] = Math.random() * 24;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 60;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: '#bae6fd',
+      size: 0.16,
+      transparent: true,
+      opacity: 0.65
+    });
+    this.rainPoints = new THREE.Points(geo, mat);
+    this.rainPoints.visible = false;
+    this.scene.add(this.rainPoints);
+  }
+
+  setWeather(weatherId) {
+    this.weatherId = weatherId;
+    if (weatherId === 'wet') {
+      this.scene.background.set('#0a101d');
+      this.scene.fog.color.set('#0a101d');
+      this.scene.fog.density = 0.0028;
+      if (this.roadMat) {
+        this.roadMat.roughness = 0.25;
+        this.roadMat.metalness = 0.28;
+      }
+      if (this.rainPoints) {
+        this.rainPoints.visible = true;
+        this.rainPoints.material.opacity = 0.72;
+      }
+    } else if (weatherId === 'damp') {
+      this.scene.background.set('#141e30');
+      this.scene.fog.color.set('#141e30');
+      this.scene.fog.density = 0.0020;
+      if (this.roadMat) {
+        this.roadMat.roughness = 0.44;
+        this.roadMat.metalness = 0.16;
+      }
+      if (this.rainPoints) {
+        this.rainPoints.visible = true;
+        this.rainPoints.material.opacity = 0.30;
+      }
+    } else {
+      this.scene.background.set('#0c1322');
+      this.scene.fog.color.set('#0c1322');
+      this.scene.fog.density = 0.0014;
+      if (this.roadMat) {
+        this.roadMat.roughness = 0.72;
+        this.roadMat.metalness = 0.05;
+      }
+      if (this.rainPoints) {
+        this.rainPoints.visible = false;
+      }
+    }
+  }
+
+  _buildGrandstands(spline) {
+    const halfW = spline.width * 0.5;
+    const standTs = [0.04, 0.20, 0.42, 0.64, 0.89];
+    const standColors = ['#ef4444', '#38bdf8', '#eab308', '#f8fafc', '#22c55e', '#f97316'];
+
+    const baseMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.85 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.3 });
+    const personGeo = new THREE.BoxGeometry(0.42, 0.75, 0.32);
+    const personMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+
+    for (const t of standTs) {
+      const idx = Math.floor(t * spline.sampleCount) % spline.sampleCount;
+      const s = spline.samples[idx];
+      const side = -(spline.pitSide || -1);
+      const dist = halfW + 13.5;
+
+      const stand = new THREE.Group();
+      stand.position.set(s.x + s.nx * side * dist, 0, s.z + s.nz * side * dist);
+      stand.rotation.y = Math.atan2(s.tx, s.tz);
+
+      for (let tier = 0; tier < 4; tier++) {
+        const tierMesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9 + tier * 0.9, 32), baseMat);
+        tierMesh.position.set(side * tier * 1.9, (0.9 + tier * 0.9) * 0.5, 0);
+        tierMesh.castShadow = true;
+        tierMesh.receiveShadow = true;
+        stand.add(tierMesh);
+      }
+
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.35, 33), roofMat);
+      roof.position.set(side * 2.8, 6.2, 0);
+      stand.add(roof);
+
+      const count = 4 * 34;
+      const crowd = new THREE.InstancedMesh(personGeo, personMat, count);
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+      let k = 0;
+      for (let tier = 0; tier < 4; tier++) {
+        for (let seat = 0; seat < 34; seat++) {
+          const zPos = -15 + seat * 0.9 + (Math.random() - 0.5) * 0.25;
+          const xPos = side * tier * 1.9;
+          const yPos = 1.25 + tier * 0.9;
+          dummy.position.set(xPos, yPos, zPos);
+          dummy.updateMatrix();
+          crowd.setMatrixAt(k, dummy.matrix);
+          color.set(standColors[(k + Math.floor(Math.random() * 6)) % standColors.length]);
+          crowd.setColorAt(k, color);
+          k++;
+        }
+      }
+      crowd.instanceMatrix.needsUpdate = true;
+      if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+      stand.add(crowd);
+      this.crowdMeshes.push(crowd);
+      this.trackGroup.add(stand);
+    }
   }
 
   _setupLights() {
@@ -311,6 +437,7 @@ export class MotoRenderer {
       this.trackGroup.remove(this.trackGroup.children[0]);
     }
     this.bikeMeshes.clear();
+    this.crowdMeshes = [];
 
     // Ground plane
     const ground = new THREE.Mesh(
@@ -335,12 +462,12 @@ export class MotoRenderer {
 
     // Asphalt track surface
     const roadGeo = buildRibbonGeometry(spline.samples, -halfW, halfW, 0.01);
-    const roadMat = new THREE.MeshStandardMaterial({
+    this.roadMat = new THREE.MeshStandardMaterial({
       map: createAsphaltTexture(),
       roughness: 0.72,
       metalness: 0.05
     });
-    const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+    const roadMesh = new THREE.Mesh(roadGeo, this.roadMat);
     roadMesh.receiveShadow = true;
     this.trackGroup.add(roadMesh);
 
@@ -441,6 +568,9 @@ export class MotoRenderer {
     banner.position.set(0, 6.4, 0);
     gantry.add(leftPillar, rightPillar, banner);
     this.trackGroup.add(gantry);
+
+    this._buildGrandstands(spline);
+    this.setWeather(this.weatherId);
   }
 
   syncBikes(bikes, playerId, dt) {
@@ -487,6 +617,24 @@ export class MotoRenderer {
     const player = bikes.find((b) => b.id === playerId) || bikes[0];
     if (player) {
       this._updateCamera(player, dt);
+      if (this.rainPoints && this.rainPoints.visible) {
+        this.rainPoints.position.set(player.x, 0, player.z);
+        const posAttr = this.rainPoints.geometry.getAttribute('position');
+        const arr = posAttr.array;
+        const speed = this.weatherId === 'wet' ? 36 : 22;
+        for (let i = 1; i < arr.length; i += 3) {
+          arr[i] -= speed * dt;
+          if (arr[i] < 0) arr[i] = 24;
+        }
+        posAttr.needsUpdate = true;
+      }
+    }
+
+    // Subtle crowd cheer bobbing
+    this.crowdTime += dt;
+    const cheerOffset = Math.sin(this.crowdTime * 5.2) * 0.08;
+    for (const c of this.crowdMeshes) {
+      c.position.y = cheerOffset;
     }
 
     this.renderer.render(this.scene, this.camera);

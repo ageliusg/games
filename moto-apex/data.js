@@ -6,6 +6,7 @@ export const TIRE_COMPOUNDS = {
     name: 'Soft',
     color: '#ef4444',
     gripMult: 1.15,
+    wetGripMult: 0.62,
     wearRate: 1.55,
     heatRate: 1.35,
     optimalMin: 80,
@@ -16,6 +17,7 @@ export const TIRE_COMPOUNDS = {
     name: 'Medium',
     color: '#eab308',
     gripMult: 1.0,
+    wetGripMult: 0.60,
     wearRate: 1.0,
     heatRate: 1.0,
     optimalMin: 75,
@@ -26,11 +28,31 @@ export const TIRE_COMPOUNDS = {
     name: 'Hard',
     color: '#e2e8f0',
     gripMult: 0.91,
+    wetGripMult: 0.58,
     wearRate: 0.62,
     heatRate: 0.78,
     optimalMin: 70,
     optimalMax: 115
+  },
+  wet: {
+    id: 'wet',
+    name: 'Wet',
+    color: '#38bdf8',
+    gripMult: 0.82,
+    wetGripMult: 1.16,
+    wearRate: 0.85,
+    dryWearMult: 2.3,
+    heatRate: 0.75,
+    dryHeatMult: 1.75,
+    optimalMin: 55,
+    optimalMax: 90
   }
+};
+
+export const WEATHER_MODES = {
+  dry: { id: 'dry', name: 'DRY', trackGrip: 1.0, rainIntensity: 0, coolMult: 1.0 },
+  damp: { id: 'damp', name: 'DAMP', trackGrip: 0.88, rainIntensity: 0.3, coolMult: 1.25 },
+  wet: { id: 'wet', name: 'WET RAIN', trackGrip: 0.76, rainIntensity: 1.0, coolMult: 1.55 }
 };
 
 export const POWER_MAPS = {
