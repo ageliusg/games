@@ -605,7 +605,6 @@ dialog.tycoon-dialog::backdrop {
   border: 3px solid #fbbf24;
   border-radius: 6px;
   box-shadow: 0 0 0 9999px rgba(15, 18, 24, 0.62);
-  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
 }
 
 .tour-spotlight[hidden] {
