@@ -704,3 +704,45 @@ dialog::backdrop {
   border: 1px solid var(--accent);
   background: rgba(239, 68, 68, 0.14);
 }
+
+.guide-body {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.guide-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guide-list li {
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+}
+
+.guide-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.guide-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.guide-dot.active {
+  width: 22px;
+  background: var(--accent);
+}

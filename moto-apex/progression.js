@@ -18,6 +18,7 @@ export function createDefaultProfile() {
     xp: 0,
     level: 1,
     skillPoints: 0,
+    hasSeenGuide: false,
     assistMode: true,
     autoShift: true,
     steerSensitivity: 1.0,

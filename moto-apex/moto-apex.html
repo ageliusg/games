@@ -188,7 +188,10 @@
       </section>
 
       <footer class="modal-actions">
-        <a href="../index.html" class="btn secondary">ARCADE HUB</a>
+        <div class="action-group">
+          <a href="../index.html" class="btn secondary">ARCADE HUB</a>
+          <button id="open-guide-btn" type="button" class="btn secondary">HOW TO PLAY</button>
+        </div>
         <div class="action-group">
           <button id="open-skills-btn" type="button" class="btn secondary">
             RIDER SKILLS <span id="ui-sp-badge" class="badge hidden">0</span>
@@ -292,6 +295,30 @@
       <footer class="modal-actions">
         <button id="results-garage-btn" type="button" class="btn secondary">PADDOCK</button>
         <button id="results-menu-btn" type="button" class="btn primary">CONTINUE</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- FIRST-TIME WALKTHROUGH & INSTRUCTIONS DIALOG -->
+  <dialog id="guide-dialog" aria-labelledby="guide-title">
+    <div class="modal-shell narrow">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">RIDER BRIEFING <span id="guide-step-pill" class="mono">1 / 4</span></p>
+          <h2 id="guide-title">WELCOME TO MOTO APEX</h2>
+        </div>
+      </header>
+
+      <div id="guide-body" class="guide-body"></div>
+
+      <div class="guide-dots" id="guide-dots"></div>
+
+      <footer class="modal-actions">
+        <button id="guide-skip-btn" type="button" class="btn secondary">SKIP</button>
+        <div class="action-group">
+          <button id="guide-prev-btn" type="button" class="btn secondary">BACK</button>
+          <button id="guide-next-btn" type="button" class="btn primary">NEXT</button>
+        </div>
       </footer>
     </div>
   </dialog>

@@ -67,6 +67,88 @@ const garageDialog = document.getElementById('garage-dialog');
 const skillsDialog = document.getElementById('skills-dialog');
 const resultsDialog = document.getElementById('results-dialog');
 const pauseDialog = document.getElementById('pause-dialog');
+const guideDialog = document.getElementById('guide-dialog');
+
+const GUIDE_STEPS = [
+  {
+    title: 'CONTROLS & RIDING',
+    html: `
+      <p><strong>Desktop Keyboard:</strong></p>
+      <ul class="guide-list">
+        <li><strong>W / Up:</strong> Throttle &nbsp;|&nbsp; <strong>S / Down / Space:</strong> Brake (hold while stopped to reverse)</li>
+        <li><strong>A / D or Left / Right:</strong> Lean bike into corners</li>
+        <li><strong>E / Q</strong> (or Shift / Ctrl): Manual gear shift &nbsp;|&nbsp; <strong>C:</strong> Chase / Helmet Cam</li>
+        <li><strong>1 / 2 / 3:</strong> Power Map (Quali / Race / Eco) &nbsp;|&nbsp; <strong>Esc:</strong> Pause / Resume</li>
+      </ul>
+      <p style="color:#94a3b8;font-size:0.8rem;">Mobile touch pads appear automatically on touch screens, or toggle anytime via the HUD TOUCH button.</p>
+    `
+  },
+  {
+    title: 'RIDING ASSIST VS. PRO SIM',
+    html: `
+      <ul class="guide-list">
+        <li><strong>Riding Assist ON (Recommended):</strong> Automatically tucks on straights, caps lean angle to match speed, and softens corner entry so you can push cleanly on keyboard or touch.</li>
+        <li><strong>Pro Sim OFF:</strong> Full 64-degree lean freedom and manual Tuck (<strong>T</strong>). Over-braking while leaned triggers a front lowside, and full throttle at deep lean with low TC (1-2) causes a highside.</li>
+      </ul>
+      <p style="color:#94a3b8;font-size:0.8rem;">You can toggle Riding Assist anytime in the Main Menu, Paddock Garage, or Pause menu.</p>
+    `
+  },
+  {
+    title: 'WEATHER & TIRE STRATEGY',
+    html: `
+      <ul class="guide-list">
+        <li><strong>Dry Slicks (Soft / Med / Hard):</strong> Soft gives peak grip with faster wear; Hard lasts longest for Grand Prix distance.</li>
+        <li><strong>Wet Tires:</strong> Essential when the track is <strong>WET RAIN</strong>. Slicks lose grip severely in rain, while Wet tires overheat and wear 2.3x faster on dry asphalt.</li>
+        <li><strong>Dynamic Weather:</strong> Races can shift mid-race (dry to storm or wet to drying). Watch the HUD <strong>TRACK</strong> indicator and banners.</li>
+      </ul>
+    `
+  },
+  {
+    title: 'PIT STOPS, UPGRADES & PENALTIES',
+    html: `
+      <ul class="guide-list">
+        <li><strong>Pit Lane (Left Side):</strong> Press <strong>P</strong> (or steer into the pit entry mouth before the final straight) to pick your next tire compound, respect the 60 km/h limiter, and service at the yellow pit box.</li>
+        <li><strong>Track Limits:</strong> Leaving the track 3 times triggers a <strong>+2.5s Long Lap penalty</strong>.</li>
+        <li><strong>Paddock Garage & Skills:</strong> Spend race cash on Engine, Seamless Gearbox, Chassis, Ride-Height Aero, and Carbon Brakes, plus TC/AW/EB electronics.</li>
+      </ul>
+    `
+  }
+];
+let guideStepIdx = 0;
+
+function renderGuideStep() {
+  const step = GUIDE_STEPS[guideStepIdx];
+  document.getElementById('guide-step-pill').textContent = `${guideStepIdx + 1} / ${GUIDE_STEPS.length}`;
+  document.getElementById('guide-title').textContent = step.title;
+  document.getElementById('guide-body').innerHTML = step.html;
+
+  const dots = document.getElementById('guide-dots');
+  dots.innerHTML = '';
+  GUIDE_STEPS.forEach((_, idx) => {
+    const dot = document.createElement('span');
+    dot.className = `guide-dot${idx === guideStepIdx ? ' active' : ''}`;
+    dots.appendChild(dot);
+  });
+
+  document.getElementById('guide-prev-btn').disabled = guideStepIdx === 0;
+  document.getElementById('guide-next-btn').textContent =
+    guideStepIdx === GUIDE_STEPS.length - 1 ? "LET'S RACE" : 'NEXT';
+}
+
+function openGuide(step = 0) {
+  guideStepIdx = step;
+  renderGuideStep();
+  if (menuDialog.open) menuDialog.close();
+  if (!guideDialog.open) guideDialog.showModal();
+}
+
+function closeGuideToMenu() {
+  profile.hasSeenGuide = true;
+  saveProfile(profile);
+  if (guideDialog.open) guideDialog.close();
+  updateMenuUI();
+  if (!menuDialog.open) menuDialog.showModal();
+}
 
 function formatTime(sec) {
   if (sec === null || sec === undefined || !Number.isFinite(sec)) return '--:--.-';
@@ -858,6 +940,27 @@ document.getElementById('pause-steer-sens').addEventListener('input', (e) => {
   saveProfile(profile);
 });
 
+document.getElementById('open-guide-btn').addEventListener('click', () => openGuide(0));
+document.getElementById('guide-prev-btn').addEventListener('click', () => {
+  if (guideStepIdx > 0) {
+    guideStepIdx -= 1;
+    renderGuideStep();
+  }
+});
+document.getElementById('guide-next-btn').addEventListener('click', () => {
+  if (guideStepIdx < GUIDE_STEPS.length - 1) {
+    guideStepIdx += 1;
+    renderGuideStep();
+  } else {
+    closeGuideToMenu();
+  }
+});
+document.getElementById('guide-skip-btn').addEventListener('click', closeGuideToMenu);
+guideDialog.addEventListener('cancel', (e) => {
+  e.preventDefault();
+  closeGuideToMenu();
+});
+
 document.getElementById('open-garage-btn').addEventListener('click', () => {
   updateGarageUI();
   garageDialog.showModal();
@@ -906,5 +1009,9 @@ document.getElementById('results-menu-btn').addEventListener('click', () => {
 // Boot
 renderer.loadTrack(activeSpline);
 updateMenuUI();
-menuDialog.showModal();
+if (!profile.hasSeenGuide) {
+  openGuide(0);
+} else {
+  menuDialog.showModal();
+}
 requestAnimationFrame(loop);
