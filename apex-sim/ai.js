@@ -1,16 +1,27 @@
-export function computeAiInput(car, aiProfile, spline, allCars) {
+export function computeAiInput(car, aiProfile, spline, allCars, weather = { wetness: 0 }) {
   const n = spline.sampleCount;
   const halfW = spline.width * 0.5;
+  const wetness = weather?.wetness ?? 0;
 
-  // Pit stop decision if at least 1 lap remains
+  // Pit stop decision (fuel, wear, or weather tire mismatch) if at least 2 laps remain
   const lapsRemaining = spline.laps - car.lap + 1;
+  const isWetCompound = car.compoundId === 'inter' || car.compoundId === 'wet';
+  const needWetTires = wetness > 0.30 && !isWetCompound;
+  const needDryTires = wetness < 0.14 && isWetCompound;
+
   if (
     car.pitState === 'none' &&
     lapsRemaining >= 2 &&
-    (car.fuel < car.spec.fuelCapacity * 0.16 || car.tireHealth < 26)
+    (car.fuel < car.spec.fuelCapacity * 0.16 || car.tireHealth < 26 || needWetTires || needDryTires)
   ) {
     car.pitState = 'requested';
-    car.pitTargetCompound = lapsRemaining <= 3 ? 'soft' : 'medium';
+    if (wetness > 0.65) {
+      car.pitTargetCompound = 'wet';
+    } else if (wetness > 0.28) {
+      car.pitTargetCompound = 'inter';
+    } else {
+      car.pitTargetCompound = lapsRemaining <= 3 ? 'soft' : 'medium';
+    }
   }
 
   // Target lateral offset: pit corridor vs racing line + overtaking
@@ -78,7 +89,7 @@ export function computeAiInput(car, aiProfile, spline, allCars) {
     }
   }
 
-  const gripScale = Math.sqrt(car.spec.baseGrip / 1.15);
+  const gripScale = Math.sqrt(car.spec.baseGrip / 1.15) * (1 - wetness * (isWetCompound ? 0.08 : 0.28));
   const cornerSpeedLimit = maxCurvature > 0.002 ? Math.min(92, (2.25 / Math.sqrt(maxCurvature)) * gripScale * aiProfile.skill) : 95;
   const targetSpeed =
     car.pitState === 'in_lane' || (car.pitState === 'exiting' && car.progressT < spline.pitEndT - 0.02)

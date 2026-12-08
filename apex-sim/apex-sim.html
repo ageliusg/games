@@ -42,6 +42,10 @@
           <span class="hud-label">DELTA</span>
           <span id="hud-delta" class="hud-value mono">--</span>
         </div>
+        <div class="hud-stat">
+          <span class="hud-label">WEATHER</span>
+          <span id="hud-weather" class="hud-value mono">SUNNY 0%</span>
+        </div>
       </div>
 
       <div class="hud-actions">
@@ -65,6 +69,8 @@
         <button type="button" class="comp-btn" data-compound="soft">SOFT</button>
         <button type="button" class="comp-btn active" data-compound="medium">MED</button>
         <button type="button" class="comp-btn" data-compound="hard">HARD</button>
+        <button type="button" class="comp-btn" data-compound="inter">INTER</button>
+        <button type="button" class="comp-btn" data-compound="wet">WET</button>
       </div>
     </div>
 
@@ -151,6 +157,13 @@
       <section class="section-block">
         <h2>SELECT CIRCUIT</h2>
         <div id="track-list" class="track-grid"></div>
+        <div class="compound-picker" style="margin-top: 10px;">
+          <span>WEATHER:</span>
+          <button type="button" class="comp-btn active" data-weather-mode="dynamic">DYNAMIC</button>
+          <button type="button" class="comp-btn" data-weather-mode="dry">SUNNY</button>
+          <button type="button" class="comp-btn" data-weather-mode="rain">RAIN</button>
+          <button type="button" class="comp-btn" data-weather-mode="heavy_rain">STORM</button>
+        </div>
       </section>
 
       <section class="controls-legend">
@@ -195,6 +208,8 @@
           <button type="button" class="comp-btn" data-start-comp="soft">SOFT</button>
           <button type="button" class="comp-btn active" data-start-comp="medium">MEDIUM</button>
           <button type="button" class="comp-btn" data-start-comp="hard">HARD</button>
+          <button type="button" class="comp-btn" data-start-comp="inter">INTER</button>
+          <button type="button" class="comp-btn" data-start-comp="wet">WET</button>
         </div>
         <label class="toggle-label">
           <input id="auto-shift-toggle" type="checkbox">

@@ -1,5 +1,12 @@
 // Pure track, car parts, skill tree, and spline geometry data (Node + Browser compatible)
 
+export const WEATHER_STATES = {
+  dry: { id: 'dry', label: 'SUNNY', targetWetness: 0.0, ambientTemp: 28, rainRate: 0 },
+  overcast: { id: 'overcast', label: 'OVERCAST', targetWetness: 0.05, ambientTemp: 22, rainRate: 0 },
+  rain: { id: 'rain', label: 'RAIN', targetWetness: 0.62, ambientTemp: 17, rainRate: 0.55 },
+  heavy_rain: { id: 'heavy_rain', label: 'STORM', targetWetness: 1.0, ambientTemp: 14, rainRate: 1.0 }
+};
+
 export const TIRE_COMPOUNDS = {
   soft: {
     id: 'soft',
@@ -9,7 +16,9 @@ export const TIRE_COMPOUNDS = {
     wearRate: 1.55,
     heatRate: 1.35,
     optimalMin: 75,
-    optimalMax: 105
+    optimalMax: 105,
+    isWetTire: false,
+    wetGripDrop: 0.58
   },
   medium: {
     id: 'medium',
@@ -19,7 +28,9 @@ export const TIRE_COMPOUNDS = {
     wearRate: 1.0,
     heatRate: 1.0,
     optimalMin: 70,
-    optimalMax: 105
+    optimalMax: 105,
+    isWetTire: false,
+    wetGripDrop: 0.52
   },
   hard: {
     id: 'hard',
@@ -29,7 +40,35 @@ export const TIRE_COMPOUNDS = {
     wearRate: 0.62,
     heatRate: 0.78,
     optimalMin: 65,
-    optimalMax: 110
+    optimalMax: 110,
+    isWetTire: false,
+    wetGripDrop: 0.48
+  },
+  inter: {
+    id: 'inter',
+    name: 'Inter',
+    color: '#22c55e',
+    gripMult: 0.96,
+    wearRate: 1.05,
+    heatRate: 1.1,
+    optimalMin: 55,
+    optimalMax: 90,
+    isWetTire: true,
+    idealWetMin: 0.2,
+    idealWetMax: 0.72
+  },
+  wet: {
+    id: 'wet',
+    name: 'Wet',
+    color: '#3b82f6',
+    gripMult: 0.90,
+    wearRate: 0.95,
+    heatRate: 0.95,
+    optimalMin: 45,
+    optimalMax: 85,
+    isWetTire: true,
+    idealWetMin: 0.58,
+    idealWetMax: 1.0
   }
 };
 

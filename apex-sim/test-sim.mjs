@@ -127,6 +127,23 @@ for (let i = 0; i < 300; i++) {
 assert.equal(pitExitAi.wallHits, 0, `AI pit exit must not hit walls, got ${pitExitAi.wallHits}`);
 assert.ok(pitExitAi.speed > 20, `AI pit exit should accelerate back to race speed, got ${pitExitAi.speed.toFixed(2)}`);
 
+// 7. AI should request wet tires in heavy rain when running dry slicks
+const rainAi = createCarState({
+  id: 'ai_rain',
+  name: 'RainAI',
+  color: '#38bdf8',
+  spec,
+  compoundId: 'medium',
+  spline,
+  startIdx: 20,
+  lateralOffset: 0,
+  isPlayer: false,
+  autoShift: true
+});
+computeAiInput(rainAi, { skill: 0.95, aggression: 0.8 }, spline, [rainAi], { wetness: 0.72 });
+assert.equal(rainAi.pitState, 'requested', 'AI should request pit stop in heavy rain on dry slicks');
+assert.equal(rainAi.pitTargetCompound, 'wet', 'AI should select Full Wet tires at 72% wetness');
+
 console.log('ALL SIM TESTS PASSED:', {
   speedMs: Number(player.speed.toFixed(2)),
   gear: player.gear,

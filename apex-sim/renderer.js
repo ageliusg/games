@@ -23,7 +23,9 @@ export class RaceRenderer {
     this.scene.add(this.carsGroup);
 
     this.carMeshes = new Map();
+    this.roadMat = null;
     this._setupLightsAndGround();
+    this._setupWeatherRain();
 
     this._onResize = () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -47,6 +49,97 @@ export class RaceRenderer {
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.08;
     this.scene.add(ground);
+  }
+
+  _setupWeatherRain() {
+    const count = 650;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 90;
+      pos[i * 3 + 1] = Math.random() * 26;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 90;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: '#bae6fd',
+      size: 0.28,
+      transparent: true,
+      opacity: 0.65
+    });
+    this.rainPoints = new THREE.Points(geo, mat);
+    this.rainPoints.visible = false;
+    this.scene.add(this.rainPoints);
+  }
+
+  _buildGrandstands(spline) {
+    const { samples, sampleCount, width } = spline;
+    const halfW = width * 0.5;
+    const spots = [
+      { t: 0.90, side: 1, len: 42 },
+      { t: 0.24, side: -1, len: 36 },
+      { t: 0.56, side: -1, len: 36 }
+    ];
+
+    const standMat = new THREE.MeshLambertMaterial({ color: '#334155' });
+    const roofMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+    const fanGeo = new THREE.BoxGeometry(0.55, 1.15, 0.55);
+    const fanMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+    const fanPalette = ['#ef4444', '#f97316', '#eab308', '#38bdf8', '#22c55e', '#f8fafc', '#a855f7'];
+
+    const fanTransforms = [];
+    const dummy = new THREE.Object3D();
+
+    for (const spot of spots) {
+      const idx = Math.floor(spot.t * sampleCount) % sampleCount;
+      const s = samples[idx];
+      const yaw = Math.atan2(s.tx, s.tz);
+      const distOut = halfW + 10.5;
+
+      const stand = new THREE.Group();
+      stand.position.set(s.x + s.nx * spot.side * distOut, 0, s.z + s.nz * spot.side * distOut);
+      stand.rotation.y = yaw;
+
+      // 4 tiered bleacher steps
+      for (let tier = 0; tier < 4; tier++) {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8 + tier * 0.8, spot.len), standMat);
+        const tierX = spot.side * (tier * 1.4 - 2.1);
+        step.position.set(tierX, (0.8 + tier * 0.8) * 0.5, 0);
+        stand.add(step);
+
+        // Populate spectators along this tier
+        for (let z = -spot.len * 0.45; z <= spot.len * 0.45; z += 1.45) {
+          if (Math.random() < 0.14) continue;
+          dummy.position.set(tierX, 0.8 + tier * 0.8 + 0.55, z + (Math.random() - 0.5) * 0.3);
+          dummy.rotation.set(0, Math.random() * 0.4 - 0.2, 0);
+          dummy.updateMatrix();
+          const worldMat = new THREE.Matrix4();
+          stand.updateMatrixWorld(true);
+          worldMat.multiplyMatrices(stand.matrixWorld, dummy.matrix);
+          fanTransforms.push(worldMat);
+        }
+      }
+
+      // Canopy roof
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.3, spot.len + 2), roofMat);
+      roof.position.set(spot.side * 0.8, 5.2, 0);
+      stand.add(roof);
+
+      this.trackGroup.add(stand);
+    }
+
+    if (fanTransforms.length > 0) {
+      const inst = new THREE.InstancedMesh(fanGeo, fanMat, fanTransforms.length);
+      const color = new THREE.Color();
+      for (let i = 0; i < fanTransforms.length; i++) {
+        inst.setMatrixAt(i, fanTransforms[i]);
+        color.set(fanPalette[i % fanPalette.length]);
+        inst.setColorAt(i, color);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      this.trackGroup.add(inst);
+    }
   }
 
   toggleCamera() {
@@ -88,6 +181,7 @@ export class RaceRenderer {
     roadGeo.setIndex(roadIndices);
     roadGeo.computeVertexNormals();
     const roadMat = new THREE.MeshLambertMaterial({ color: '#272c35', side: THREE.DoubleSide });
+    this.roadMat = roadMat;
     this.trackGroup.add(new THREE.Mesh(roadGeo, roadMat));
 
     // 2. Kerbs (red/white alternating)
@@ -279,6 +373,8 @@ export class RaceRenderer {
     gantryGroup.position.set(s0.x, 0, s0.z);
     gantryGroup.rotation.y = Math.atan2(s0.tx, s0.tz);
     this.trackGroup.add(gantryGroup);
+
+    this._buildGrandstands(spline);
   }
 
   syncCars(cars) {
@@ -333,7 +429,33 @@ export class RaceRenderer {
     }
   }
 
-  render(cars, playerCar, dt) {
+  render(cars, playerCar, dt, weather = null) {
+    if (weather && this.rainPoints) {
+      const wet = weather.wetness || 0;
+      const rainRate = weather.rainRate || 0;
+      const skyHex = rainRate > 0.6 ? '#09101d' : rainRate > 0 ? '#131d2f' : '#0b1324';
+      this.scene.background.set(skyHex);
+      this.scene.fog.color.set(skyHex);
+      this.scene.fog.near = rainRate > 0.6 ? 85 : rainRate > 0 ? 110 : 140;
+      if (this.roadMat) {
+        const shade = Math.round(39 - wet * 16);
+        this.roadMat.color.setRGB(shade / 255, (shade + 5) / 255, (shade + 14) / 255);
+      }
+
+      this.rainPoints.visible = rainRate > 0.05;
+      if (this.rainPoints.visible) {
+        this.rainPoints.position.set(this.camera.position.x, 0, this.camera.position.z);
+        const pos = this.rainPoints.geometry.attributes.position;
+        const fallSpeed = 28 + rainRate * 22;
+        for (let i = 0; i < pos.count; i++) {
+          let y = pos.getY(i) - fallSpeed * dt;
+          if (y < 0) y = 26;
+          pos.setY(i, y);
+        }
+        pos.needsUpdate = true;
+      }
+    }
+
     for (const car of cars) {
       const entry = this.carMeshes.get(car.id);
       if (!entry) continue;

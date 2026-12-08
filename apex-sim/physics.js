@@ -149,9 +149,39 @@ function getTempGripFactor(temp, compound) {
   return 1.0;
 }
 
-export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
+function getWeatherFactors(compound, wetness) {
+  if (!compound.isWetTire) {
+    return {
+      grip: Math.max(0.38, 1 - wetness * (compound.wetGripDrop || 0.52)),
+      wearMult: 1.0,
+      heatMult: 1.0
+    };
+  }
+  if (wetness < compound.idealWetMin) {
+    const dryness = (compound.idealWetMin - wetness) / compound.idealWetMin;
+    return {
+      grip: 0.94 - dryness * 0.08,
+      wearMult: 1 + dryness * 1.4,
+      heatMult: 1 + dryness * 0.65
+    };
+  }
+  if (wetness > compound.idealWetMax) {
+    const excess = (wetness - compound.idealWetMax) / Math.max(0.1, 1 - compound.idealWetMax);
+    return {
+      grip: 1 - excess * 0.16,
+      wearMult: 1.0,
+      heatMult: 0.95
+    };
+  }
+  return { grip: 1.0, wearMult: 1.0, heatMult: 1.0 };
+}
+
+export function stepCarPhysics(car, input, spline, allCars, dt, raceTime, weather = { wetness: 0, ambientTemp: 28 }) {
   const spec = car.spec;
   const compound = TIRE_COMPOUNDS[car.compoundId] || TIRE_COMPOUNDS.medium;
+  const wetness = weather?.wetness ?? 0;
+  const ambientTemp = weather?.ambientTemp ?? 28;
+  const weatherFx = getWeatherFactors(compound, wetness);
 
   if (car.pitState === 'servicing') {
     car.vx = 0;
@@ -261,7 +291,7 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
   const damageGripFactor = 1 - (car.damage / 100) * 0.22;
   const biasRotBonus = brakeInput > 0.1 && Math.abs(steerInput) > 0.1 ? (0.55 - (spec.brakeBias ?? 0.55)) * 0.45 : 0;
   const trailBonus = brakeInput > 0.1 && Math.abs(steerInput) > 0.1 ? 1 + spec.trailBrakeBonus + biasRotBonus : 1;
-  const maxTireForce = normalLoad * spec.baseGrip * compound.gripMult * tempFactor * healthFactor * damageGripFactor * trailBonus;
+  const maxTireForce = normalLoad * spec.baseGrip * compound.gripMult * tempFactor * healthFactor * damageGripFactor * weatherFx.grip * trailBonus;
 
   // Longitudinal forces
   let driveForce = 0;
@@ -426,11 +456,11 @@ export function stepCarPhysics(car, input, spline, allCars, dt, raceTime) {
   // Tire temperature & wear update
   const slipLoad = Math.abs(vLateral) * 0.35 + Math.abs(car.yawRate) * car.speed * 0.04 + brakeInput * car.speed * 0.06;
   car.lateralSlip = Math.min(1, slipLoad / 18);
-  const heatGain = slipLoad * 0.95 * compound.heatRate * dt;
-  const cooling = (car.tireTemp - 28) * (0.025 + car.speed * 0.0008) * spec.coolingRate * dt;
-  car.tireTemp = Math.max(25, Math.min(145, car.tireTemp + heatGain - cooling));
+  const heatGain = slipLoad * 0.95 * compound.heatRate * weatherFx.heatMult * dt;
+  const cooling = (car.tireTemp - ambientTemp) * (0.025 + car.speed * 0.0008 + wetness * 0.025) * spec.coolingRate * dt;
+  car.tireTemp = Math.max(20, Math.min(145, car.tireTemp + heatGain - cooling));
 
-  const wearLoss = (0.04 + slipLoad * 0.045) * compound.wearRate * spec.wearMult * dt;
+  const wearLoss = (0.04 + slipLoad * 0.045) * compound.wearRate * weatherFx.wearMult * spec.wearMult * dt;
   car.tireHealth = Math.max(0, car.tireHealth - wearLoss);
 
   // Fuel consumption

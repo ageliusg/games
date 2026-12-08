@@ -4,6 +4,7 @@ import {
   SKILLS_CATALOG,
   AI_PROFILES,
   TIRE_COMPOUNDS,
+  WEATHER_STATES,
   BASE_GEAR_RATIOS,
   BASE_FINAL_DRIVE,
   buildTrackSpline
@@ -27,7 +28,8 @@ const FIXED_DT = 1 / 60;
 const profile = loadProfile();
 let selectedTrackId = TRACKS[0].id;
 let startCompound = 'medium';
-let gameState = 'MENU'; // MENU | COUNTDOWN | RACING | FINISHED
+let weatherMode = 'dynamic';
+let gameState = 'MENU'; // MENU | COUNTDOWN | RACING | PAUSED | FINISHED
 let touchEnabled = window.matchMedia('(pointer: coarse)').matches;
 
 const canvas = document.getElementById('race-canvas');
@@ -56,6 +58,8 @@ let activeSpline = buildTrackSpline(TRACKS[0]);
 let cars = [];
 let playerCar = null;
 let raceTime = 0;
+let weatherSchedule = [{ at: 0, state: WEATHER_STATES.dry }];
+let weather = { stateId: 'dry', label: 'SUNNY', wetness: 0, ambientTemp: 28, rainRate: 0, nextLabel: null, nextIn: 0 };
 let countdownTimer = 0;
 let lastCountdownBeep = 4;
 let accumulator = 0;
@@ -370,6 +374,30 @@ function startRace() {
   lastCountdownBeep = 4;
   gameState = 'COUNTDOWN';
 
+  if (weatherMode === 'dynamic') {
+    weatherSchedule = [
+      { at: 0, state: WEATHER_STATES.dry },
+      { at: 28, state: WEATHER_STATES.overcast },
+      { at: 48, state: WEATHER_STATES.rain },
+      { at: 105, state: WEATHER_STATES.heavy_rain },
+      { at: 155, state: WEATHER_STATES.overcast },
+      { at: 195, state: WEATHER_STATES.dry }
+    ];
+  } else {
+    const fixedState = WEATHER_STATES[weatherMode] || WEATHER_STATES.dry;
+    weatherSchedule = [{ at: 0, state: fixedState }];
+  }
+  const initState = weatherSchedule[0].state;
+  weather = {
+    stateId: initState.id,
+    label: initState.label,
+    wetness: initState.targetWetness,
+    ambientTemp: initState.ambientTemp,
+    rainRate: initState.rainRate,
+    nextLabel: null,
+    nextIn: 0
+  };
+
   closeDialog(menuDialog);
   closeDialog(resultsDialog);
   closeDialog(pauseDialog);
@@ -496,7 +524,11 @@ function updateHUD() {
   document.getElementById('hud-rpm-bar').style.width = `${Math.min(100, (playerCar.rpm / playerCar.spec.redlineRpm) * 100)}%`;
 
   const comp = TIRE_COMPOUNDS[playerCar.compoundId] || TIRE_COMPOUNDS.medium;
-  document.getElementById('hud-compound').textContent = comp.name.slice(0, 4).toUpperCase();
+  document.getElementById('hud-compound').textContent = comp.name.slice(0, 5).toUpperCase();
+
+  const wetPct = Math.round(weather.wetness * 100);
+  const nextHint = weather.nextLabel && weather.nextIn > 0 && weather.nextIn <= 25 ? ` -> ${weather.nextLabel} ${Math.ceil(weather.nextIn)}s` : '';
+  document.getElementById('hud-weather').textContent = `${weather.label} ${wetPct}%${nextHint}`;
   document.getElementById('hud-tire-text').textContent = `${Math.round(playerCar.tireHealth)}% | ${Math.round(playerCar.tireTemp)}°C`;
 
   const tireBar = document.getElementById('hud-tire-bar');
@@ -606,6 +638,26 @@ function drawMinimap() {
   }
 }
 
+function updateWeather(dt) {
+  let activeStage = weatherSchedule[0].state;
+  let nextStage = null;
+  for (let i = 0; i < weatherSchedule.length; i++) {
+    if (raceTime >= weatherSchedule[i].at) {
+      activeStage = weatherSchedule[i].state;
+      nextStage = weatherSchedule[i + 1] || null;
+    }
+  }
+  weather.stateId = activeStage.id;
+  weather.label = activeStage.label;
+  weather.nextLabel = nextStage ? nextStage.state.label : null;
+  weather.nextIn = nextStage ? Math.max(0, nextStage.at - raceTime) : 0;
+
+  const wetRate = activeStage.targetWetness > weather.wetness ? 0.032 : 0.018;
+  weather.wetness += (activeStage.targetWetness - weather.wetness) * Math.min(1, dt * wetRate * 2.5);
+  weather.ambientTemp += (activeStage.ambientTemp - weather.ambientTemp) * Math.min(1, dt * 0.25);
+  weather.rainRate += (activeStage.rainRate - weather.rainRate) * Math.min(1, dt * 0.5);
+}
+
 function loop(now) {
   requestAnimationFrame(loop);
   const frameDt = Math.min(0.05, (now - lastFrameTime) / 1000);
@@ -627,7 +679,7 @@ function loop(now) {
       gameState = 'RACING';
       setTimeout(() => banner.classList.add('hidden'), 550);
     }
-    renderer.render(cars, playerCar, frameDt);
+    renderer.render(cars, playerCar, frameDt, weather);
     updateHUD();
     return;
   }
@@ -636,12 +688,13 @@ function loop(now) {
     accumulator += frameDt;
     while (accumulator >= FIXED_DT) {
       raceTime += FIXED_DT;
+      updateWeather(FIXED_DT);
       for (const car of cars) {
         if (car.finished) continue;
         const input = car.isPlayer
           ? readPlayerInput()
-          : computeAiInput(car, car.aiProfile, activeSpline, cars);
-        stepCarPhysics(car, input, activeSpline, cars, FIXED_DT, raceTime);
+          : computeAiInput(car, car.aiProfile, activeSpline, cars, weather);
+        stepCarPhysics(car, input, activeSpline, cars, FIXED_DT, raceTime, weather);
       }
       resolveCarCollisions(cars);
       accumulator -= FIXED_DT;
@@ -649,7 +702,7 @@ function loop(now) {
 
     audio.update(playerCar, true);
     updateHUD();
-    renderer.render(cars, playerCar, frameDt);
+    renderer.render(cars, playerCar, frameDt, weather);
 
     if (playerCar.finished) {
       finishRace();
@@ -789,6 +842,15 @@ document.querySelectorAll('[data-start-comp]').forEach((btn) => {
   btn.addEventListener('click', () => {
     startCompound = btn.dataset.startComp;
     refreshGarageUI();
+  });
+});
+
+document.querySelectorAll('[data-weather-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    weatherMode = btn.dataset.weatherMode;
+    document.querySelectorAll('[data-weather-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.weatherMode === weatherMode);
+    });
   });
 });
 
