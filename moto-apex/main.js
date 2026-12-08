@@ -424,6 +424,22 @@ function startRace() {
   activeSpline = buildTrackSpline(track);
   renderer.loadTrack(activeSpline);
 
+  const dynamicPatterns = [
+    ['dry', 'damp', 'wet'],
+    ['wet', 'damp', 'dry'],
+    ['dry', 'damp', 'dry'],
+    ['damp', 'wet', 'damp']
+  ];
+  weatherSchedule = dynamicPatterns[Math.floor(Math.random() * dynamicPatterns.length)];
+  currentWeather = profile.weatherMode === 'wet'
+    ? 'wet'
+    : profile.weatherMode === 'dynamic'
+      ? weatherSchedule[0]
+      : 'dry';
+  weatherAlertTimer = 0;
+  weatherAlertText = '';
+  renderer.setWeather(currentWeather);
+
   const playerSpec = computeBikeSpec(profile);
   const startGridBase = Math.floor(activeSpline.sampleCount * 0.96);
 
@@ -443,7 +459,7 @@ function startRace() {
       name: ai.name,
       color: ai.color,
       spec: aiSpec,
-      compoundId: 'medium',
+      compoundId: currentWeather === 'wet' ? 'wet' : 'medium',
       spline: activeSpline,
       startIdx: gridIdx,
       lateralOffset: lat,
@@ -470,21 +486,6 @@ function startRace() {
   raceTime = 0;
   countdownTimer = 3.2;
   raceState = 'countdown';
-  const dynamicPatterns = [
-    ['dry', 'damp', 'wet'],
-    ['wet', 'damp', 'dry'],
-    ['dry', 'damp', 'dry'],
-    ['damp', 'wet', 'damp']
-  ];
-  weatherSchedule = dynamicPatterns[Math.floor(Math.random() * dynamicPatterns.length)];
-  currentWeather = profile.weatherMode === 'wet'
-    ? 'wet'
-    : profile.weatherMode === 'dynamic'
-      ? weatherSchedule[0]
-      : 'dry';
-  weatherAlertTimer = 0;
-  weatherAlertText = '';
-  renderer.setWeather(currentWeather);
 
   menuDialog.close();
   garageDialog.close();

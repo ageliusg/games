@@ -283,22 +283,27 @@ export class MotoRenderer {
   }
 
   _setupRain() {
-    const count = 900;
-    const positions = new Float32Array(count * 3);
+    const count = 700;
+    const positions = new Float32Array(count * 6);
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 60;
-      positions[i * 3 + 1] = Math.random() * 24;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 60;
+      const x = (Math.random() - 0.5) * 60;
+      const y = Math.random() * 24;
+      const z = (Math.random() - 0.5) * 60;
+      positions[i * 6] = x;
+      positions[i * 6 + 1] = y;
+      positions[i * 6 + 2] = z;
+      positions[i * 6 + 3] = x - 0.08;
+      positions[i * 6 + 4] = y - 0.9;
+      positions[i * 6 + 5] = z;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({
-      color: '#bae6fd',
-      size: 0.16,
+    const mat = new THREE.LineBasicMaterial({
+      color: '#93c5fd',
       transparent: true,
-      opacity: 0.65
+      opacity: 0.55
     });
-    this.rainPoints = new THREE.Points(geo, mat);
+    this.rainPoints = new THREE.LineSegments(geo, mat);
     this.rainPoints.visible = false;
     this.scene.add(this.rainPoints);
   }
@@ -345,11 +350,13 @@ export class MotoRenderer {
 
   _buildGrandstands(spline) {
     const halfW = spline.width * 0.5;
-    const standTs = [0.04, 0.20, 0.42, 0.64, 0.89];
+    // Place grandstands on straighter sections well outside the outer safety wall
+    const standTs = [0.03, 0.36, 0.68, 0.90];
     const standColors = ['#ef4444', '#38bdf8', '#eab308', '#f8fafc', '#22c55e', '#f97316'];
 
     const baseMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.85 });
     const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.3 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.5, roughness: 0.4 });
     const personGeo = new THREE.BoxGeometry(0.42, 0.75, 0.32);
     const personMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
 
@@ -357,33 +364,42 @@ export class MotoRenderer {
       const idx = Math.floor(t * spline.sampleCount) % spline.sampleCount;
       const s = spline.samples[idx];
       const side = -(spline.pitSide || -1);
-      const dist = halfW + 13.5;
+      // Local +X of stand points in -n, so -side * tier steps AWAY from the track
+      const dist = halfW + 15.0;
 
       const stand = new THREE.Group();
       stand.position.set(s.x + s.nx * side * dist, 0, s.z + s.nz * side * dist);
       stand.rotation.y = Math.atan2(s.tx, s.tz);
 
       for (let tier = 0; tier < 4; tier++) {
-        const tierMesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9 + tier * 0.9, 32), baseMat);
-        tierMesh.position.set(side * tier * 1.9, (0.9 + tier * 0.9) * 0.5, 0);
+        const tierMesh = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.9 + tier * 0.9, 28), baseMat);
+        tierMesh.position.set(-side * tier * 1.9, (0.9 + tier * 0.9) * 0.5, 0);
         tierMesh.castShadow = true;
         tierMesh.receiveShadow = true;
         stand.add(tierMesh);
       }
 
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.35, 33), roofMat);
-      roof.position.set(side * 2.8, 6.2, 0);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.35, 29), roofMat);
+      roof.position.set(-side * 2.8, 6.2, 0);
       stand.add(roof);
 
-      const count = 4 * 34;
+      // Support pillars for canopy roof
+      const pillarGeo = new THREE.BoxGeometry(0.35, 6.2, 0.35);
+      for (const pz of [-13.5, 13.5]) {
+        const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+        pillar.position.set(-side * 6.0, 3.1, pz);
+        stand.add(pillar);
+      }
+
+      const count = 4 * 30;
       const crowd = new THREE.InstancedMesh(personGeo, personMat, count);
       const dummy = new THREE.Object3D();
       const color = new THREE.Color();
       let k = 0;
       for (let tier = 0; tier < 4; tier++) {
-        for (let seat = 0; seat < 34; seat++) {
-          const zPos = -15 + seat * 0.9 + (Math.random() - 0.5) * 0.25;
-          const xPos = side * tier * 1.9;
+        for (let seat = 0; seat < 30; seat++) {
+          const zPos = -13 + seat * 0.9 + (Math.random() - 0.5) * 0.25;
+          const xPos = -side * tier * 1.9;
           const yPos = 1.25 + tier * 0.9;
           dummy.position.set(xPos, yPos, zPos);
           dummy.updateMatrix();
@@ -621,10 +637,14 @@ export class MotoRenderer {
         this.rainPoints.position.set(player.x, 0, player.z);
         const posAttr = this.rainPoints.geometry.getAttribute('position');
         const arr = posAttr.array;
-        const speed = this.weatherId === 'wet' ? 36 : 22;
-        for (let i = 1; i < arr.length; i += 3) {
-          arr[i] -= speed * dt;
-          if (arr[i] < 0) arr[i] = 24;
+        const speed = this.weatherId === 'wet' ? 38 : 24;
+        for (let i = 0; i < arr.length; i += 6) {
+          arr[i + 1] -= speed * dt;
+          arr[i + 4] -= speed * dt;
+          if (arr[i + 1] < 0) {
+            arr[i + 1] = 24;
+            arr[i + 4] = 23.1;
+          }
         }
         posAttr.needsUpdate = true;
       }

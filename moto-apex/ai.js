@@ -2,12 +2,13 @@ export function computeAiInput(bike, aiProfile, spline, allBikes, weatherId = 'd
   const n = spline.sampleCount;
   const halfW = spline.width * 0.5;
 
-  // Pit stop decision for wear/fuel OR weather tire mismatch
+  // Pit stop decision for wear/fuel OR weather tire mismatch (only after Lap 1 start)
   const lapsRemaining = spline.laps - bike.lap + 1;
   const wrongTireForWet = weatherId === 'wet' && bike.compoundId !== 'wet';
   const wrongTireForDry = weatherId === 'dry' && bike.compoundId === 'wet';
   if (
     bike.pitState === 'none' &&
+    bike.lap >= 2 &&
     lapsRemaining >= 2 &&
     (bike.fuel < 3.5 || bike.tireHealth < 26 || wrongTireForWet || wrongTireForDry)
   ) {
@@ -15,12 +16,12 @@ export function computeAiInput(bike, aiProfile, spline, allBikes, weatherId = 'd
     bike.pitTargetCompound = weatherId === 'wet' ? 'wet' : (lapsRemaining <= 4 ? 'soft' : 'medium');
   }
 
-  // Target lateral offset: pit lane vs racing line + overtaking
+  // Target lateral offset: pit lane (only enter at pit mouth) vs racing line + overtaking
   let targetLat = 0;
   const inPitWindow =
     bike.pitState === 'requested' &&
     bike.progressT > spline.pitStartT - 0.03 &&
-    bike.progressT <= spline.pitEndT;
+    bike.progressT <= spline.pitStartT + 0.025;
 
   if (bike.pitState === 'in_lane' || inPitWindow) {
     targetLat = spline.pitSide * (halfW + 5.0);

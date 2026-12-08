@@ -177,6 +177,7 @@ const wetAi = createBikeState({
   isPlayer: false,
   autoShift: true
 });
+wetAi.lap = 2;
 computeAiInput(wetAi, { skill: 0.95, aggression: 0.8 }, spline, [wetAi], 'wet');
 assert.equal(wetAi.pitState, 'requested', 'AI on slicks should request pit stop in wet weather');
 assert.equal(wetAi.pitTargetCompound, 'wet', 'AI should target wet tires in heavy rain');
