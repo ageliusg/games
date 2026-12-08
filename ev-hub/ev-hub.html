@@ -183,8 +183,26 @@
       <p><strong>4. Camera Controls:</strong> Drag on the map to pan, or use mouse wheel / pinch to zoom. Click any tile to inspect or upgrade.</p>
     </div>
     <form method="dialog" class="dialog-foot">
+      <button type="button" id="btn-replay-tour" class="btn-tycoon">Start Interactive Tour</button>
       <button type="submit" class="btn-tycoon btn-accent" autofocus>Got It</button>
     </form>
+  </dialog>
+
+  <!-- First-Time Interactive Walkthrough Tour (outside #app so #app can be inert) -->
+  <div id="tour-spotlight" class="tour-spotlight" hidden aria-hidden="true"></div>
+  <dialog id="tour-popover" class="tour-popover" popover="manual" role="dialog" aria-labelledby="tour-title">
+    <div class="tour-head">
+      <span id="tour-step-badge" class="tour-step-badge">Step 1 of 5</span>
+      <h2 id="tour-title">Welcome to VoltYard</h2>
+    </div>
+    <p id="tour-desc" class="tour-desc"></p>
+    <div class="tour-foot">
+      <button type="button" id="btn-tour-skip" class="btn-tycoon" popovertarget="tour-popover" popovertargetaction="hide">Skip</button>
+      <div class="tour-nav">
+        <button type="button" id="btn-tour-prev" class="btn-tycoon">Back</button>
+        <button type="button" id="btn-tour-next" class="btn-tycoon btn-accent">Next</button>
+      </div>
+    </div>
   </dialog>
 
   <script defer src="../ads.js"></script>

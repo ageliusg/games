@@ -1624,6 +1624,167 @@
     requestAnimationFrame(loop);
   }
 
+  // Interactive First-Time Walkthrough Tour
+  const TOUR_KEY = 'voltyard_tour_done_v1';
+  const appShell = document.getElementById('app');
+  const tourPopover = document.getElementById('tour-popover');
+  const tourSpotlight = document.getElementById('tour-spotlight');
+  const tourStepBadge = document.getElementById('tour-step-badge');
+  const tourTitle = document.getElementById('tour-title');
+  const tourDesc = document.getElementById('tour-desc');
+  const btnTourPrev = document.getElementById('btn-tour-prev');
+  const btnTourNext = document.getElementById('btn-tour-next');
+  const btnTourSkip = document.getElementById('btn-tour-skip');
+
+  const TOUR_STEPS = [
+    {
+      selector: '.hud-brand',
+      title: 'Welcome to VoltYard',
+      desc: 'Run an EV charging & pitstop hub. Serve arriving EVs, balance your grid capacity, and expand to bigger sites.',
+      place: 'below'
+    },
+    {
+      selector: '.hud-bottom',
+      title: 'Build, Pitstop & Staff Dock',
+      desc: 'Select Chargers, Pitstop stalls (Kopi & Express Wash), Solar + BESS, or hire Staff (Valet, Technician, Barista) from these tabs.',
+      place: 'above'
+    },
+    {
+      selector: '#iso-canvas',
+      title: 'Place & Upgrade on the Lot',
+      desc: 'Click any green grass tile to build. Click an existing charger or kiosk to upgrade it (Lv 1 to Lv 3) or nudge 100% IDLE drivers.',
+      place: 'center'
+    },
+    {
+      selector: '.hud-metrics',
+      title: 'Watch Grid Load & Peak Tariffs',
+      desc: 'Keep Grid Load (kW) under your transformer limit or the breaker trips. Between 17:00-22:00 PLN costs spike; Solar + BESS cuts your bill.',
+      place: 'below'
+    },
+    {
+      selector: '#mission-card',
+      title: 'Missions & Quick Ops',
+      desc: 'Follow Missions here for instant cash rewards. Use Quick Ops above anytime to fix faults and clear idle cars in one click.',
+      place: 'below'
+    }
+  ];
+
+  let tourIndex = 0;
+  let preTourSpeed = 1;
+
+  function positionTourStep(step) {
+    const target = document.querySelector(step.selector);
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+
+    if (step.place === 'center') {
+      tourSpotlight.hidden = true;
+    } else {
+      tourSpotlight.hidden = false;
+      tourSpotlight.style.left = Math.max(4, rect.left - 4) + 'px';
+      tourSpotlight.style.top = Math.max(4, rect.top - 4) + 'px';
+      tourSpotlight.style.width = Math.min(window.innerWidth - 8, rect.width + 8) + 'px';
+      tourSpotlight.style.height = Math.min(window.innerHeight - 8, rect.height + 8) + 'px';
+    }
+
+    const popW = Math.min(360, window.innerWidth - 24);
+    const popH = tourPopover.offsetHeight || 180;
+    let left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
+    let top = Math.max(12, (window.innerHeight - popH) / 2);
+
+    if (step.place === 'below') {
+      top = Math.min(window.innerHeight - popH - 12, rect.bottom + 14);
+    } else if (step.place === 'above') {
+      top = Math.max(12, rect.top - popH - 14);
+    }
+
+    tourPopover.style.left = left + 'px';
+    tourPopover.style.top = top + 'px';
+  }
+
+  function renderTourStep() {
+    const step = TOUR_STEPS[tourIndex];
+    tourStepBadge.textContent = `Step ${tourIndex + 1} of ${TOUR_STEPS.length}`;
+    tourTitle.textContent = step.title;
+    tourDesc.textContent = step.desc;
+    btnTourPrev.disabled = tourIndex === 0;
+    btnTourNext.textContent = tourIndex === TOUR_STEPS.length - 1 ? 'Start Playing' : 'Next';
+    positionTourStep(step);
+  }
+
+  function startTour(index = 0) {
+    tourIndex = index;
+    preTourSpeed = simSpeed || 1;
+    simSpeed = 0;
+    appShell.inert = true;
+    if (typeof tourPopover.showPopover === 'function') {
+      tourPopover.showPopover();
+    } else {
+      tourPopover.setAttribute('open', '');
+    }
+    renderTourStep();
+    btnTourNext.focus();
+  }
+
+  function endTour() {
+    try {
+      localStorage.setItem(TOUR_KEY, '1');
+    } catch (_) {}
+    tourSpotlight.hidden = true;
+    appShell.inert = false;
+    if (typeof tourPopover.hidePopover === 'function') {
+      try { tourPopover.hidePopover(); } catch (_) {}
+    } else {
+      tourPopover.removeAttribute('open');
+    }
+    simSpeed = preTourSpeed;
+  }
+
+  btnTourPrev.onclick = () => {
+    if (tourIndex > 0) {
+      tourIndex--;
+      SFX.playClick();
+      renderTourStep();
+    }
+  };
+
+  btnTourNext.onclick = () => {
+    SFX.playClick();
+    if (tourIndex < TOUR_STEPS.length - 1) {
+      tourIndex++;
+      renderTourStep();
+    } else {
+      endTour();
+    }
+  };
+
+  btnTourSkip.onclick = () => {
+    SFX.playClick();
+    endTour();
+  };
+
+  tourPopover.addEventListener('toggle', (e) => {
+    if (e.newState === 'closed') {
+      tourSpotlight.hidden = true;
+      appShell.inert = false;
+      simSpeed = preTourSpeed;
+    }
+  });
+
+  document.getElementById('btn-replay-tour').onclick = () => {
+    document.getElementById('help-dialog').close();
+    startTour(0);
+  };
+
+  window.addEventListener('resize', () => {
+    if (tourPopover.matches(':popover-open')) renderTourStep();
+  });
+
+  // Auto-launch walkthrough on first visit (if offline modal isn't open)
+  if (!localStorage.getItem(TOUR_KEY) && !offlineDialog.open) {
+    setTimeout(() => startTour(0), 250);
+  }
+
   window.addEventListener('beforeunload', saveGame);
   requestAnimationFrame(loop);
 })();

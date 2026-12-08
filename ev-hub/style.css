@@ -597,6 +597,86 @@ dialog.tycoon-dialog::backdrop {
   gap: 10px;
 }
 
+/* Interactive Spotlight Walkthrough Tour */
+.tour-spotlight {
+  position: fixed;
+  pointer-events: none;
+  z-index: 90;
+  border: 3px solid #fbbf24;
+  border-radius: 6px;
+  box-shadow: 0 0 0 9999px rgba(15, 18, 24, 0.62);
+  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
+}
+
+.tour-spotlight[hidden] {
+  display: none;
+}
+
+.tour-popover {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  width: min(360px, calc(100vw - 24px));
+  background: var(--panel-bg);
+  color: var(--ink-dark);
+  border: 3px solid;
+  border-color: var(--panel-border-light) var(--panel-border-dark) var(--panel-border-dark) var(--panel-border-light);
+  border-radius: 4px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  z-index: 100;
+}
+
+.tour-popover:is(:popover-open, .\:popover-open) {
+  display: flex;
+  flex-direction: column;
+}
+
+.tour-head {
+  background: var(--hud-dark);
+  color: #fbbf24;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tour-head h2 {
+  margin: 0;
+  font-size: 15px;
+  flex: 1;
+}
+
+.tour-step-badge {
+  background: #fbbf24;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+.tour-desc {
+  margin: 0;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tour-foot {
+  padding: 9px 12px;
+  border-top: 2px solid var(--panel-border-dark);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.tour-nav {
+  display: flex;
+  gap: 6px;
+}
+
 @media (max-width: 720px) {
   .hud-top {
     padding: 6px;
