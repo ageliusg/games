@@ -70,8 +70,7 @@
   // Game State
   let state = createInitialState('neighborhood');
 
-  function createInitialState(siteId) {
-    const site = D.SITES.find((s) => s.id === siteId) || D.SITES[0];
+  function createSiteGrid() {
     const grid = [];
     for (let y = 0; y < D.GRID_SIZE; y++) {
       const row = [];
@@ -109,6 +108,13 @@
     placeInitialBuilding(grid[3][7], 'palm_tree');
     placeInitialBuilding(grid[1][8], 'flowerbed');
 
+    return grid;
+  }
+
+  function createInitialState(siteId) {
+    const site = D.SITES.find((s) => s.id === siteId) || D.SITES[0];
+    const grid = createSiteGrid();
+
     return {
       siteId: site.id,
       cash: 35000000,
@@ -127,6 +133,7 @@
         totalRevenue: 0
       },
       unlockedSites: ['neighborhood'],
+      siteGrids: { [site.id]: grid },
       grid,
       lastRealMs: Date.now()
     };
@@ -260,48 +267,67 @@
     };
   }
 
-  // Missions Progression
+  // Missions Progression (evaluates across all unlocked sites and in any order)
+  function getMissionProgress(mission) {
+    if (!state.siteGrids) state.siteGrids = { [state.siteId]: state.grid };
+    const allGrids = Object.values({ ...state.siteGrids, [state.siteId]: state.grid });
+
+    if (mission.type === 'sessions') {
+      return state.stats.sessionsCompleted || 0;
+    }
+    if (mission.type === 'hasBuilding') {
+      let count = 0;
+      for (const g of allGrids) {
+        for (let y = 0; y < D.GRID_SIZE; y++) {
+          for (let x = 0; x < D.GRID_SIZE; x++) {
+            if (g[y][x].building === mission.building) count++;
+          }
+        }
+      }
+      return count;
+    }
+    if (mission.type === 'maxLevel') {
+      let maxLvl = 0;
+      for (const g of allGrids) {
+        for (let y = 0; y < D.GRID_SIZE; y++) {
+          for (let x = 0; x < D.GRID_SIZE; x++) {
+            const t = g[y][x];
+            if (t.building && (t.level || 1) > maxLvl) maxLvl = t.level || 1;
+          }
+        }
+      }
+      return maxLvl;
+    }
+    if (mission.type === 'staffCount') {
+      return (state.staff || []).length;
+    }
+    if (mission.type === 'site') {
+      return state.unlockedSites.includes(mission.site) ? 1 : 0;
+    }
+    return 0;
+  }
+
   function evaluateMissions() {
     if (!Array.isArray(state.completedMissions)) state.completedMissions = [];
+
+    for (const m of D.MISSIONS) {
+      if (state.completedMissions.includes(m.id)) continue;
+      if (getMissionProgress(m) >= m.target) {
+        state.completedMissions.push(m.id);
+        state.cash += m.rewardCash;
+        adjustRating(m.rewardRating);
+        SFX.playCoin();
+        showToast(`Mission Complete: ${m.title} (+${formatRp(m.rewardCash)})`);
+      }
+    }
+
     const current = D.MISSIONS.find((m) => !state.completedMissions.includes(m.id));
     if (!current) {
       missionCard.hidden = true;
       return;
     }
     missionCard.hidden = false;
-
-    let progress = 0;
-    if (current.type === 'sessions') {
-      progress = state.stats.sessionsCompleted;
-    } else if (current.type === 'hasBuilding') {
-      for (let y = 0; y < D.GRID_SIZE; y++) {
-        for (let x = 0; x < D.GRID_SIZE; x++) {
-          if (state.grid[y][x].building === current.building) progress++;
-        }
-      }
-    } else if (current.type === 'maxLevel') {
-      for (let y = 0; y < D.GRID_SIZE; y++) {
-        for (let x = 0; x < D.GRID_SIZE; x++) {
-          const t = state.grid[y][x];
-          if (t.building && (t.level || 1) > progress) progress = t.level || 1;
-        }
-      }
-    } else if (current.type === 'staffCount') {
-      progress = (state.staff || []).length;
-    } else if (current.type === 'site') {
-      progress = state.unlockedSites.includes(current.site) ? 1 : 0;
-    }
-
-    if (progress >= current.target) {
-      state.completedMissions.push(current.id);
-      state.cash += current.rewardCash;
-      adjustRating(current.rewardRating);
-      SFX.playCoin();
-      showToast(`Mission Complete: ${current.title} (+${formatRp(current.rewardCash)})`);
-      evaluateMissions();
-      return;
-    }
-
+    const progress = getMissionProgress(current);
     uiMissionText.textContent = `${current.title} (${Math.min(progress, current.target)}/${current.target})`;
     uiMissionReward.textContent = `+${formatRp(current.rewardCash)}`;
   }
@@ -323,6 +349,8 @@
       state = parsed;
       if (!Array.isArray(state.staff)) state.staff = [];
       if (!Array.isArray(state.completedMissions)) state.completedMissions = [];
+      if (!state.siteGrids) state.siteGrids = {};
+      state.siteGrids[state.siteId] = state.grid;
       applyOfflineProgress();
       return true;
     } catch (_) {
@@ -1397,21 +1425,23 @@
   }
 
   function switchSite(siteId) {
-    const keepCash = state.cash;
-    const keepRating = state.rating;
-    const keepUnlocked = state.unlockedSites;
-    const keepStaff = state.staff;
-    const keepMissions = state.completedMissions;
-    state = createInitialState(siteId);
-    state.cash = keepCash;
-    state.rating = keepRating;
-    state.unlockedSites = keepUnlocked;
-    state.staff = keepStaff;
-    state.completedMissions = keepMissions;
+    if (siteId === state.siteId) return;
+    if (!state.siteGrids) state.siteGrids = {};
+    state.siteGrids[state.siteId] = state.grid;
+
+    state.siteId = siteId;
+    if (!state.siteGrids[siteId]) {
+      state.siteGrids[siteId] = createSiteGrid();
+    }
+    state.grid = state.siteGrids[siteId];
+    state.queue = [];
+    state.breakerTripped = false;
+    pedestrians.length = 0;
     selectedTile = null;
     inspPanel.hidden = true;
     saveGame();
-    showToast(`Moved to ${getSite().name}!`);
+    updateHUD();
+    showToast(`Switched to ${getSite().name}!`);
   }
 
   // Input & Event Listeners
