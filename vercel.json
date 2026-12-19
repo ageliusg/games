@@ -14,6 +14,8 @@
     { "source": "/apex-sim", "destination": "/apex-sim/apex-sim.html", "permanent": false },
     { "source": "/apex-sim/", "destination": "/apex-sim/apex-sim.html", "permanent": false },
     { "source": "/ev-hub", "destination": "/ev-hub/ev-hub.html", "permanent": false },
-    { "source": "/ev-hub/", "destination": "/ev-hub/ev-hub.html", "permanent": false }
+    { "source": "/ev-hub/", "destination": "/ev-hub/ev-hub.html", "permanent": false },
+    { "source": "/ricochet-rogue", "destination": "/ricochet-rogue/ricochet-rogue.html", "permanent": false },
+    { "source": "/ricochet-rogue/", "destination": "/ricochet-rogue/ricochet-rogue.html", "permanent": false }
   ]
 }

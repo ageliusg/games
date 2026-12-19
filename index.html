@@ -431,6 +431,97 @@
       text-shadow: 0 0 12px var(--cabinet-border, var(--neon-cyan));
     }
 
+    /* CABINET GAMEPLAY PREVIEW SCREEN */
+    .cabinet-screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #07040e;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .cabinet-preview-link {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .cabinet-preview-video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #07040e;
+    }
+
+    .cabinet-screen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.18) 50%);
+      background-size: 100% 4px;
+      opacity: 0.65;
+    }
+
+    body.no-crt .cabinet-screen::after {
+      display: none;
+    }
+
+    .preview-toggle-btn {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      z-index: 2;
+      background: rgba(8, 5, 17, 0.9);
+      border: 1px solid #f8fafc;
+      border-radius: 4px;
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 4px 8px;
+      min-height: 28px;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .preview-toggle-btn:hover,
+    .preview-toggle-btn:focus-visible {
+      background: var(--neon-cyan);
+      border-color: var(--neon-cyan);
+      color: #080511;
+    }
+
+    .preview-toggle-btn:focus-visible {
+      outline: 2px solid var(--neon-yellow);
+      outline-offset: 2px;
+    }
+
+    .preview-hint {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      z-index: 2;
+      pointer-events: none;
+      background: rgba(8, 5, 17, 0.86);
+      border: 1px solid rgba(248, 250, 252, 0.28);
+      border-radius: 4px;
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 3px 6px;
+      transition: opacity 0.2s;
+    }
+
+    .cabinet-screen.is-playing .preview-hint {
+      opacity: 0;
+    }
+
     /* CABINET BODY */
     .cabinet-body {
       display: flex;
@@ -733,7 +824,7 @@
       </div>
       <div class="score-block">
         <span class="score-title">CABINETS</span>
-        <span class="score-val yellow">4 SLOTS</span>
+        <span class="score-val yellow">8 SLOTS</span>
       </div>
       <div class="score-block">
         <span class="score-title">ENGINE RENDER</span>
@@ -762,11 +853,13 @@
       </div>
 
       <div class="filter-switches" id="cartridgeFilters">
-        <button class="retro-switch-btn active" data-cat="all">ALL CARTRIDGES (4)</button>
+        <button class="retro-switch-btn active" data-cat="all">ALL CARTRIDGES (8)</button>
         <button class="retro-switch-btn" data-cat="simulation">SIMULATION</button>
+        <button class="retro-switch-btn" data-cat="racing">RACING</button>
+        <button class="retro-switch-btn" data-cat="strategy">STRATEGY</button>
         <button class="retro-switch-btn" data-cat="puzzle">PUZZLE</button>
         <button class="retro-switch-btn" data-cat="lifesim">LIFE SIM</button>
-        <button class="retro-switch-btn" data-cat="sports">SPORTS / STRATEGY</button>
+        <button class="retro-switch-btn" data-cat="sports">SPORTS</button>
       </div>
     </section>
 
@@ -782,6 +875,17 @@
         <div class="cabinet-marquee">
           <span class="marquee-slot-badge">SLOT 01 // DISPATCHER</span>
           <span class="marquee-icon-box">📡</span>
+        </div>
+
+        <div class="cabinet-screen">
+          <a href="playlog-grid/playlog-grid.html" class="cabinet-preview-link" aria-label="Launch Playlog Grid">
+            <video class="cabinet-preview-video" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/playlog-grid-poster.jpg">
+              <source src="assets/previews/playlog-grid.webm" type="video/webm">
+              <source src="assets/previews/playlog-grid.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for Playlog Grid">Play</button>
         </div>
 
         <div class="cabinet-body">
@@ -820,6 +924,17 @@
           <span class="marquee-icon-box" style="text-shadow: 0 0 12px #ff007f;">🧩</span>
         </div>
 
+        <div class="cabinet-screen">
+          <a href="overdrive/overdrive.html" class="cabinet-preview-link" aria-label="Launch Overdrive: Block Clearer">
+            <video class="cabinet-preview-video" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/overdrive-poster.jpg">
+              <source src="assets/previews/overdrive.webm" type="video/webm">
+              <source src="assets/previews/overdrive.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for Overdrive">Play</button>
+        </div>
+
         <div class="cabinet-body">
           <div class="cabinet-genre" style="color: #ff007f;">COIN-OP 8x8 SPATIAL PUZZLE</div>
           <h2 class="cabinet-title">Overdrive: Block Clearer</h2>
@@ -854,6 +969,17 @@
         <div class="cabinet-marquee">
           <span class="marquee-slot-badge" style="color: #39ff14; text-shadow: 0 0 8px #39ff14;">SLOT 03 // LIFELINES</span>
           <span class="marquee-icon-box" style="text-shadow: 0 0 12px #39ff14;">🧬</span>
+        </div>
+
+        <div class="cabinet-screen">
+          <a href="lifelines/lifelines.html" class="cabinet-preview-link" aria-label="Launch LifeLines: The +Age Simulator">
+            <video class="cabinet-preview-video" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/lifelines-poster.jpg">
+              <source src="assets/previews/lifelines.webm" type="video/webm">
+              <source src="assets/previews/lifelines.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for LifeLines">Play</button>
         </div>
 
         <div class="cabinet-body">
@@ -892,6 +1018,17 @@
           <span class="marquee-icon-box" style="text-shadow: 0 0 12px #10b981;">⚽</span>
         </div>
 
+        <div class="cabinet-screen">
+          <a href="football-manager/football-manager.html" class="cabinet-preview-link" aria-label="Launch PitchCore: Deep Football Manager">
+            <video class="cabinet-preview-video" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/football-manager-poster.jpg">
+              <source src="assets/previews/football-manager.webm" type="video/webm">
+              <source src="assets/previews/football-manager.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for PitchCore">Play</button>
+        </div>
+
         <div class="cabinet-body">
           <div class="cabinet-genre" style="color: #10b981;">COIN-OP FOOTBALL TACTICS & SIM</div>
           <h2 class="cabinet-title">PitchCore: Deep Football Manager</h2>
@@ -926,6 +1063,17 @@
         <div class="cabinet-marquee">
           <span class="marquee-slot-badge" style="color: #f97316; text-shadow: 0 0 8px #f97316;">SLOT 05 // APEX SIM</span>
           <span class="marquee-icon-box" style="text-shadow: 0 0 12px #f97316;">🏎️</span>
+        </div>
+
+        <div class="cabinet-screen">
+          <a href="apex-sim/apex-sim.html" class="cabinet-preview-link" aria-label="Launch Apex Sim: 3D Racing">
+            <video class="cabinet-preview-video" loading="lazy" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/apex-sim-poster.jpg">
+              <source src="assets/previews/apex-sim.webm" type="video/webm">
+              <source src="assets/previews/apex-sim.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for Apex Sim">Play</button>
         </div>
 
         <div class="cabinet-body">
@@ -964,6 +1112,17 @@
           <span class="marquee-icon-box" style="text-shadow: 0 0 12px #eab308;">⚡</span>
         </div>
 
+        <div class="cabinet-screen">
+          <a href="ev-hub/ev-hub.html" class="cabinet-preview-link" aria-label="Launch VoltYard: EV Hub">
+            <video class="cabinet-preview-video" loading="lazy" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/ev-hub-poster.jpg">
+              <source src="assets/previews/ev-hub.webm" type="video/webm">
+              <source src="assets/previews/ev-hub.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for VoltYard">Play</button>
+        </div>
+
         <div class="cabinet-body">
           <div class="cabinet-genre" style="color: #eab308;">ISOMETRIC EV HUB TYCOON</div>
           <h2 class="cabinet-title">VoltYard: EV Hub</h2>
@@ -1000,6 +1159,17 @@
           <span class="marquee-icon-box" style="text-shadow: 0 0 12px #ef4444;">🏍️</span>
         </div>
 
+        <div class="cabinet-screen">
+          <a href="moto-apex/moto-apex.html" class="cabinet-preview-link" aria-label="Launch Moto Apex: 3D GP Bikes">
+            <video class="cabinet-preview-video" loading="lazy" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/moto-apex-poster.jpg">
+              <source src="assets/previews/moto-apex.webm" type="video/webm">
+              <source src="assets/previews/moto-apex.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for Moto Apex">Play</button>
+        </div>
+
         <div class="cabinet-body">
           <div class="cabinet-genre" style="color: #ef4444;">3D MOTOGP LEAN SIMULATOR</div>
           <h2 class="cabinet-title">Moto Apex: 3D GP Bikes</h2>
@@ -1021,6 +1191,53 @@
           </div>
           <a href="moto-apex/moto-apex.html" class="btn-coin-start" style="background: linear-gradient(180deg, #ef4444, #991b1b); box-shadow: 0 4px 0 #000, 0 0 14px rgba(239, 68, 68, 0.6);">
             START 1P [7] <span>▶</span>
+          </a>
+        </div>
+      </article>
+
+      <!-- CABINET 8: RICOCHET ROGUE -->
+      <article class="arcade-card"
+               data-cat="puzzle strategy arcade"
+               data-keywords="ricochet rogue brick breaker deckbuilder roguelite physics balls relics boss monolith"
+               style="--cabinet-border: #e09f3e; --cabinet-glow: rgba(224, 159, 62, 0.45);">
+
+        <div class="cabinet-marquee">
+          <span class="marquee-slot-badge" style="color: #e09f3e; text-shadow: 0 0 8px #e09f3e;">SLOT 08 // RICOCHET ROGUE</span>
+          <span class="marquee-icon-box" style="text-shadow: 0 0 12px #e09f3e;">◉</span>
+        </div>
+
+        <div class="cabinet-screen">
+          <a href="ricochet-rogue/ricochet-rogue.html" class="cabinet-preview-link" aria-label="Launch Ricochet Rogue">
+            <video class="cabinet-preview-video" loading="lazy" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/ricochet-rogue-poster.jpg">
+              <source src="assets/previews/ricochet-rogue.webm" type="video/webm">
+              <source src="assets/previews/ricochet-rogue.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for Ricochet Rogue">Play</button>
+        </div>
+
+        <div class="cabinet-body">
+          <div class="cabinet-genre" style="color: #e09f3e;">PHYSICS BRICK-BREAKER DECKBUILDER</div>
+          <h2 class="cabinet-title">Ricochet Rogue</h2>
+          <p class="cabinet-desc">
+            Turn-based physics brick breaker with roguelite drafting. Chain 8 special balls and 8 hook-driven relics to clear Iron Bulwark (W10), Reactor Core (W20), and The Monolith (W30).
+          </p>
+
+          <div class="cartridge-specs">
+            <span class="spec-pill" style="border-color: #8f621f;">8 BALL TYPES</span>
+            <span class="spec-pill" style="border-color: #8f621f;">8 RELICS</span>
+            <span class="spec-pill" style="border-color: #8f621f;">3 BOSSES</span>
+            <span class="spec-pill" style="border-color: #8f621f;">SEEDED RUNS</span>
+          </div>
+        </div>
+
+        <div class="cabinet-footer">
+          <div class="coin-slot-tag">
+            <span>🪙</span> 1 COIN = 1 PLAY
+          </div>
+          <a href="ricochet-rogue/ricochet-rogue.html" class="btn-coin-start" style="background: linear-gradient(180deg, #e09f3e, #9a6518); box-shadow: 0 4px 0 #000, 0 0 14px rgba(224, 159, 62, 0.6);">
+            START 1P [8] <span>▶</span>
           </a>
         </div>
       </article>
@@ -1061,6 +1278,30 @@
             Configure a 5x5 tactical grid with player roles, simulate fixtures in 20-second ticks, and inspect spatial expected goals (xG) shot maps. Generate new deterministic league universes by seed, manage Tier 1 and Tier 2 clubs, and save or export your club state locally.
           </p>
         </article>
+        <article class="guide-card">
+          <h3>Apex Sim: 3D Racing</h3>
+          <p>
+            Drive with W/Up to accelerate, S/Down or Space to brake and drift, and A/D or Left/Right to steer. Shift manually with Shift/Ctrl or E/Q (or toggle auto-clutch), manage tire temperature, wear, and fuel, call pit stops with P, and switch cameras with C.
+          </p>
+        </article>
+        <article class="guide-card">
+          <h3>VoltYard: EV Hub</h3>
+          <p>
+            Build 7kW to 180kW EV charging bays on an isometric lot while staying inside transformer limits. Add solar and battery storage to shave peak PLN tariffs, clear idle cars, repair faults, adjust per-kWh pricing, and add kiosks to monetize wait times.
+          </p>
+        </article>
+        <article class="guide-card">
+          <h3>Moto Apex: 3D GP Bikes</h3>
+          <p>
+            Lean through corners with A/D or Left/Right, control throttle and brakes with W/S or arrow keys, tuck with T, and switch power maps with 1, 2, and 3. Toggle Riding Assist or Pro lowside/highside physics and race Sprint or Grand Prix formats against AI riders.
+          </p>
+        </article>
+        <article class="guide-card">
+          <h3>Ricochet Rogue</h3>
+          <p>
+            Drag upward on the board to aim and release to launch your ball stack into numbered bricks. Draft special balls and relics between waves to chain combos and clear Iron Bulwark (Wave 10), Reactor Core (Wave 20), and The Monolith (Wave 30).
+          </p>
+        </article>
       </div>
     </section>
 
@@ -1079,6 +1320,10 @@
       <span><span class="arcade-key-pill">[2]</span> OVERDRIVE</span>
       <span><span class="arcade-key-pill">[3]</span> LIFELINES</span>
       <span><span class="arcade-key-pill">[4]</span> PITCHCORE</span>
+      <span><span class="arcade-key-pill">[5]</span> APEX SIM</span>
+      <span><span class="arcade-key-pill">[6]</span> VOLTYARD</span>
+      <span><span class="arcade-key-pill">[7]</span> MOTO APEX</span>
+      <span><span class="arcade-key-pill">[8]</span> RICOCHET</span>
       <span><span class="arcade-key-pill">[C]</span> TOGGLE CRT</span>
       <span><span class="arcade-key-pill">[M]</span> TOGGLE AUDIO</span>
       <span><span class="arcade-key-pill">[/]</span> SEARCH</span>
@@ -1280,6 +1525,142 @@
       });
     }
 
+    // Gameplay Preview Playback (poster at rest, hover/focus on desktop, in-viewport on touch)
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarsePointerQuery = window.matchMedia('(hover: none)');
+    const supportsLazyMedia = Object.hasOwn(HTMLMediaElement.prototype, 'loading');
+
+    function hydrateLazyVideo(video) {
+      let changed = false;
+      if (video.dataset.poster) {
+        video.poster = video.dataset.poster;
+        delete video.dataset.poster;
+        changed = true;
+      }
+      for (const source of video.querySelectorAll('source[data-src]')) {
+        source.src = source.dataset.src;
+        delete source.dataset.src;
+        changed = true;
+      }
+      if (changed) video.load();
+    }
+
+    const previewScreens = document.querySelectorAll('.cabinet-screen');
+    const previewControllers = new Map();
+
+    previewScreens.forEach((screen) => {
+      const card = screen.closest('.arcade-card');
+      const video = screen.querySelector('.cabinet-preview-video');
+      const btn = screen.querySelector('.preview-toggle-btn');
+      if (!video || !btn) return;
+
+      const gameLabel = btn.getAttribute('aria-label')?.replace(/^Play preview for\s+/i, '') || 'game';
+      let userPaused = false;
+      let userPlaying = false;
+
+      const setPlayingState = (playing) => {
+        screen.classList.toggle('is-playing', playing);
+        btn.textContent = playing ? 'Pause' : 'Play';
+        btn.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} preview for ${gameLabel}`);
+      };
+
+      const startPreview = () => {
+        hydrateLazyVideo(video);
+        video.play().then(() => setPlayingState(true)).catch(() => setPlayingState(false));
+      };
+
+      const stopPreview = (resetTime = false) => {
+        video.pause();
+        if (resetTime) video.currentTime = 0;
+        setPlayingState(false);
+      };
+
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (video.paused) {
+          userPaused = false;
+          userPlaying = true;
+          startPreview();
+        } else {
+          userPaused = true;
+          userPlaying = false;
+          stopPreview(false);
+        }
+      });
+
+      if (card) {
+        card.addEventListener('mouseenter', () => {
+          if (reducedMotionQuery.matches || userPaused || coarsePointerQuery.matches) return;
+          startPreview();
+        });
+        card.addEventListener('mouseleave', () => {
+          if (userPlaying || coarsePointerQuery.matches) return;
+          stopPreview(false);
+        });
+        card.addEventListener('focusin', () => {
+          if (reducedMotionQuery.matches || userPaused || coarsePointerQuery.matches) return;
+          startPreview();
+        });
+        card.addEventListener('focusout', (e) => {
+          if (card.contains(e.relatedTarget) || userPlaying || coarsePointerQuery.matches) return;
+          stopPreview(false);
+        });
+      }
+
+      previewControllers.set(video, { startPreview, stopPreview, isUserPaused: () => userPaused, isUserPlaying: () => userPlaying });
+    });
+
+    // Fallback for browsers without native <video loading="lazy">
+    if (!supportsLazyMedia) {
+      const lazyVideos = document.querySelectorAll('video.cabinet-preview-video[loading="lazy"]');
+      const posterObserver = new IntersectionObserver((entries, observer) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          hydrateLazyVideo(entry.target);
+          observer.unobserve(entry.target);
+        }
+      }, { rootMargin: '200px 0px' });
+
+      for (const video of lazyVideos) {
+        if (video.hasAttribute('poster')) {
+          video.dataset.poster = video.getAttribute('poster');
+          video.removeAttribute('poster');
+        }
+        for (const source of video.querySelectorAll('source[src]')) {
+          source.dataset.src = source.getAttribute('src');
+          source.removeAttribute('src');
+        }
+        video.preload = 'none';
+        posterObserver.observe(video);
+      }
+    }
+
+    // Touch devices: play visible previews in-viewport unless reduced motion is set
+    const viewportObserver = new IntersectionObserver((entries) => {
+      if (!coarsePointerQuery.matches || reducedMotionQuery.matches) return;
+      for (const entry of entries) {
+        const ctrl = previewControllers.get(entry.target);
+        if (!ctrl) continue;
+        if (entry.isIntersecting && !ctrl.isUserPaused()) {
+          ctrl.startPreview();
+        } else if (!entry.isIntersecting && !ctrl.isUserPlaying()) {
+          ctrl.stopPreview(false);
+        }
+      }
+    }, { threshold: 0.6 });
+
+    for (const video of previewControllers.keys()) {
+      viewportObserver.observe(video);
+    }
+
+    reducedMotionQuery.addEventListener('change', (e) => {
+      if (!e.matches) return;
+      for (const ctrl of previewControllers.values()) {
+        if (!ctrl.isUserPlaying()) ctrl.stopPreview(false);
+      }
+    });
+
     // Keyboard Hotkeys
     window.addEventListener('keydown', (e) => {
       if (document.activeElement === arcadeSearch) {
@@ -1308,6 +1689,9 @@
       } else if (e.key === '7') {
         retroAudio.playCoin();
         window.location.href = 'moto-apex/moto-apex.html';
+      } else if (e.key === '8') {
+        retroAudio.playCoin();
+        window.location.href = 'ricochet-rogue/ricochet-rogue.html';
       } else if (e.key === 'c' || e.key === 'C') {
         crtToggleBtn.click();
       } else if (e.key === 'm' || e.key === 'M') {
