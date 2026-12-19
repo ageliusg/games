@@ -213,15 +213,38 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
     else if (bike.pitState === 'requested') bike.pitState = 'none';
   }
 
-  // Pit box servicing hold
+  // Pit box servicing hold: center bike inside pit box and align yaw to pit lane
   if (bike.pitState === 'servicing') {
+    const halfW = spline.width * 0.5;
+    const proj = projectToTrack(spline, bike.x, bike.z, bike.trackIdx);
+    const boxLat = spline.pitSide * (halfW + 5.0);
+    const targetX = proj.sample.x + proj.sample.nx * boxLat;
+    const targetZ = proj.sample.z + proj.sample.nz * boxLat;
+    const targetYaw = Math.atan2(proj.sample.tx, proj.sample.tz);
+    const align = Math.min(1, dt * 8);
+
+    bike.x += (targetX - bike.x) * align;
+    bike.z += (targetZ - bike.z) * align;
+    let yawDiff = targetYaw - bike.yaw;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    bike.yaw += yawDiff * align;
+    bike.trackIdx = proj.idx;
+    bike.lateralOffset = boxLat;
+    bike.progressT = proj.idx / spline.sampleCount;
+
     bike.pitTimer = Math.max(0, bike.pitTimer - dt);
     bike.speed = 0;
     bike.vx = 0;
     bike.vz = 0;
     bike.leanAngle = 0;
+    bike.leanVel = 0;
     bike.pitchAngle = 0;
+    bike.stoppie = 0;
     if (bike.pitTimer === 0) {
+      bike.x = targetX;
+      bike.z = targetZ;
+      bike.yaw = targetYaw;
       bike.compoundId = bike.pitTargetCompound || bike.compoundId;
       bike.tireHealth = 100;
       bike.tireTemp = 75;
@@ -299,11 +322,14 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
     maxAllowedLean = spec.maxLeanRad * speedFactor * brakeLeanCap;
   }
 
-  // Lean angle dynamics (Left steer = -1 -> negative leanAngle -> leans Left toward +X)
+  // Lean angle dynamics with counter-steer flick boost for faster left-to-right chicane transitions
   const targetLean = rawSteer * maxAllowedLean;
   const leanDiff = targetLean - bike.leanAngle;
-  const flickRate = spec.leanSpeed * (1 - bike.wheelie * 0.35);
-  bike.leanVel += (leanDiff * flickRate * 7.8 - bike.leanVel * 9.2) * dt;
+  const reversingLean = targetLean !== 0 && bike.leanAngle !== 0 && Math.sign(targetLean) !== Math.sign(bike.leanAngle);
+  const reverseBoost = reversingLean ? (spec.assistMode ? 2.15 : 1.85) : 1.0;
+  const flickRate = spec.leanSpeed * (1 - bike.wheelie * 0.35) * reverseBoost;
+  const damp = reversingLean ? 12.0 : 9.6;
+  bike.leanVel += (leanDiff * flickRate * 8.4 - bike.leanVel * damp) * dt;
   bike.leanAngle = clamp(bike.leanAngle + bike.leanVel * dt, -spec.maxLeanRad, spec.maxLeanRad);
 
   // Slipstream draft check
@@ -421,6 +447,10 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
   let yawRate = 0;
   if (bike.speed > 1.2) {
     yawRate = (turnSign * clampedLatAccel) / Math.max(5.5, bike.speed);
+    // Immediate yaw lead during corner-to-corner transitions so steering bites right away
+    if (reversingLean && bike.speed > 5) {
+      yawRate += -rawSteer * (spec.assistMode ? 0.5 : 0.22);
+    }
   } else if (bike.speed < -0.2) {
     // Slow reverse paddle steering
     yawRate = rawSteer * 1.4;
@@ -515,8 +545,17 @@ export function stepBikePhysics(bike, input, spline, allBikes, dt, raceTime, tot
     bike.offTrackTimer = 0;
   }
 
-  // Hard barrier clamp outside runoff (wider on pitSide during pit lane)
-  const outerMax = inPitSpan && proj.lateral * spline.pitSide > 0 ? halfW + 8.8 : halfW + 7.5;
+  // Hard barrier clamp outside runoff with smooth merge taper after pit exit
+  const inPitExitMerge = bike.progressT > spline.pitEndT && bike.progressT <= spline.pitEndT + 0.025;
+  let outerMax = halfW + 7.5;
+  if (proj.lateral * spline.pitSide > 0) {
+    if (inPitSpan) {
+      outerMax = halfW + 8.8;
+    } else if (inPitExitMerge) {
+      const mergeT = (bike.progressT - spline.pitEndT) / 0.025;
+      outerMax = halfW + 8.8 - 1.3 * mergeT;
+    }
+  }
   if (Math.abs(proj.lateral) > outerMax) {
     const sign = Math.sign(proj.lateral);
     bike.x = proj.sample.x + proj.sample.nx * sign * outerMax;

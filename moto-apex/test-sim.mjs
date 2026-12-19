@@ -182,6 +182,46 @@ computeAiInput(wetAi, { skill: 0.95, aggression: 0.8 }, spline, [wetAi], 'wet');
 assert.equal(wetAi.pitState, 'requested', 'AI on slicks should request pit stop in wet weather');
 assert.equal(wetAi.pitTargetCompound, 'wet', 'AI should target wet tires in heavy rain');
 
+// 8. Pit servicing should align bike to pit box center and track yaw
+const pitBoxIdx = Math.floor(spline.sampleCount * ((spline.pitStartT + spline.pitEndT) * 0.5));
+const pitBike = createBikeState({
+  id: 'pit_test',
+  name: 'Pit Test',
+  color: '#ef4444',
+  spec,
+  spline,
+  startIdx: pitBoxIdx,
+  lateralOffset: spline.pitSide * (spline.width * 0.5 + 2.5),
+  isPlayer: true
+});
+pitBike.yaw += 0.5;
+pitBike.pitState = 'servicing';
+pitBike.pitTimer = 0.2;
+for (let i = 0; i < 15; i++) {
+  stepBikePhysics(pitBike, { throttle: 0, brake: 0, steer: 0 }, spline, [pitBike], 1 / 60, i / 60, 5);
+}
+const expectedBoxLat = spline.pitSide * (spline.width * 0.5 + 5.0);
+const pitSample = spline.samples[pitBoxIdx];
+assert.equal(pitBike.pitState, 'exiting', 'Pit bike should transition to exiting after servicing');
+assert.ok(Math.abs(pitBike.lateralOffset - expectedBoxLat) < 0.2, `Pit bike should be centered in pit box, got ${pitBike.lateralOffset.toFixed(2)}`);
+assert.ok(Math.abs(pitBike.yaw - Math.atan2(pitSample.tx, pitSample.tz)) < 0.05, 'Pit bike yaw should align to pit lane tangent');
+
+// 9. Faster left-to-right lean reversal
+const chicaneBike = createBikeState({ id: 'chic', name: 'Chic', color: '#fff', spec, spline, startIdx: 0, lateralOffset: 0, isPlayer: true });
+chicaneBike.speed = 35;
+chicaneBike.leanAngle = -0.8;
+for (let i = 0; i < 21; i++) {
+  stepBikePhysics(chicaneBike, { throttle: 0.6, brake: 0, steer: 1.0 }, spline, [chicaneBike], 1 / 60, i / 60, 5);
+}
+assert.ok(chicaneBike.leanAngle > 0.25, `Left-to-right flick should reverse quickly, got ${chicaneBike.leanAngle.toFixed(3)}`);
+
+// 10. AI Difficulty reward multipliers & pace scaling
+const pRookie = createDefaultProfile();
+const pAlien = createDefaultProfile();
+const rRookie = awardRaceRewards(pRookie, { track: TRACKS[0], raceMode: 'gp', aiDifficulty: 'rookie', position: 1, gotFastestLap: false, penaltyTime: 0, bestLapTime: 40 });
+const rAlien = awardRaceRewards(pAlien, { track: TRACKS[0], raceMode: 'gp', aiDifficulty: 'alien', position: 1, gotFastestLap: false, penaltyTime: 0, bestLapTime: 40 });
+assert.ok(rAlien.totalCash > rRookie.totalCash, 'Alien difficulty should pay more than Rookie');
+
 console.log('ALL MOTO APEX TESTS PASSED:', {
   speedMs: Number(player.speed.toFixed(2)),
   leanDeg: Number(((Math.abs(player.leanAngle) * 180) / Math.PI).toFixed(1)),

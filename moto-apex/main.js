@@ -1,4 +1,5 @@
 import {
+  AI_DIFFICULTIES,
   AI_PROFILES,
   BASE_FINAL_DRIVE,
   BASE_GEAR_RATIOS,
@@ -188,6 +189,9 @@ function updateMenuUI() {
   document.querySelectorAll('[data-race-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.raceMode === profile.raceMode);
   });
+  document.querySelectorAll('[data-ai-difficulty]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.aiDifficulty === (profile.aiDifficulty || 'pro'));
+  });
   document.querySelectorAll('[data-weather-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.weatherMode === (profile.weatherMode || 'dry'));
   });
@@ -195,6 +199,7 @@ function updateMenuUI() {
   const trackList = document.getElementById('track-list');
   trackList.innerHTML = '';
   const mode = RACE_MODES[profile.raceMode] || RACE_MODES.sprint;
+  const diff = AI_DIFFICULTIES[profile.aiDifficulty] || AI_DIFFICULTIES.pro;
 
   for (const t of TRACKS) {
     const locked = profile.level < t.levelReq;
@@ -208,7 +213,7 @@ function updateMenuUI() {
     card.innerHTML = `
       <strong>${t.name}</strong>
       <span class="mono" style="font-size:0.78rem;color:#94a3b8">
-        ${locked ? `Requires Level ${t.levelReq}` : `${laps} Laps | Purse $${Math.round(t.basePurse * mode.rewardMult)}`}
+        ${locked ? `Requires Level ${t.levelReq}` : `${laps} Laps | Purse $${Math.round(t.basePurse * mode.rewardMult * diff.rewardMult)}`}
       </span>
       <span class="mono" style="font-size:0.74rem;color:#38bdf8">
         Best Lap: ${formatTime(best)}
@@ -441,6 +446,7 @@ function startRace() {
   renderer.setWeather(currentWeather);
 
   const playerSpec = computeBikeSpec(profile);
+  const diff = AI_DIFFICULTIES[profile.aiDifficulty] || AI_DIFFICULTIES.pro;
   const startGridBase = Math.floor(activeSpline.sampleCount * 0.96);
 
   bikes = [];
@@ -448,8 +454,8 @@ function startRace() {
     const ai = AI_PROFILES[i];
     const aiSpec = {
       ...playerSpec,
-      peakTorque: playerSpec.peakTorque * (0.94 + ai.skill * 0.08),
-      baseGrip: playerSpec.baseGrip * (0.94 + ai.skill * 0.08),
+      peakTorque: playerSpec.peakTorque * (0.94 + ai.skill * 0.08) * diff.paceMult,
+      baseGrip: playerSpec.baseGrip * (0.94 + ai.skill * 0.08) * Math.sqrt(diff.cornerMult),
       assistMode: true
     };
     const gridIdx = (startGridBase - i * 3 + activeSpline.sampleCount) % activeSpline.sampleCount;
@@ -542,6 +548,7 @@ function finishRace() {
   const reward = awardRaceRewards(profile, {
     track,
     raceMode: profile.raceMode,
+    aiDifficulty: profile.aiDifficulty || 'pro',
     position: pos,
     gotFastestLap: gotFastest,
     penaltyTime: player.penaltyTime,
@@ -754,7 +761,7 @@ function loop(now) {
     for (const b of bikes) {
       const input = b.isPlayer
         ? getPlayerInput()
-        : computeAiInput(b, AI_PROFILES.find((a) => a.id === b.id), activeSpline, bikes, currentWeather);
+        : computeAiInput(b, AI_PROFILES.find((a) => a.id === b.id), activeSpline, bikes, currentWeather, profile.aiDifficulty || 'pro');
       stepBikePhysics(b, input, activeSpline, bikes, dt, raceTime, totalLaps, currentWeather);
     }
 
@@ -885,6 +892,14 @@ document.getElementById('btn-pause').addEventListener('click', () => {
 document.querySelectorAll('[data-race-mode]').forEach((btn) => {
   btn.addEventListener('click', () => {
     profile.raceMode = btn.dataset.raceMode;
+    saveProfile(profile);
+    updateMenuUI();
+  });
+});
+
+document.querySelectorAll('[data-ai-difficulty]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    profile.aiDifficulty = btn.dataset.aiDifficulty;
     saveProfile(profile);
     updateMenuUI();
   });

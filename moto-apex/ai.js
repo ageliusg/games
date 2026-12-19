@@ -1,6 +1,9 @@
-export function computeAiInput(bike, aiProfile, spline, allBikes, weatherId = 'dry') {
+import { AI_DIFFICULTIES } from './data.js';
+
+export function computeAiInput(bike, aiProfile, spline, allBikes, weatherId = 'dry', difficultyId = 'pro') {
   const n = spline.sampleCount;
   const halfW = spline.width * 0.5;
+  const diff = AI_DIFFICULTIES[difficultyId] || AI_DIFFICULTIES.pro;
 
   // Pit stop decision for wear/fuel OR weather tire mismatch (only after Lap 1 start)
   const lapsRemaining = spline.laps - bike.lap + 1;
@@ -81,8 +84,8 @@ export function computeAiInput(bike, aiProfile, spline, allBikes, weatherId = 'd
   const weatherSpeedMult = weatherId === 'wet' && bike.compoundId !== 'wet' ? 0.78 : weatherId === 'damp' ? 0.92 : 1.0;
   const gripScale = Math.sqrt(bike.spec.baseGrip / 1.18) * weatherSpeedMult;
   const cornerSpeedLimit = maxCurvature > 0.002
-    ? Math.min(92, (2.35 / Math.sqrt(maxCurvature)) * gripScale * aiProfile.skill)
-    : 96;
+    ? Math.min(96, (2.35 / Math.sqrt(maxCurvature)) * gripScale * aiProfile.skill * diff.cornerMult)
+    : 98 * diff.paceMult;
   const targetSpeed =
     bike.pitState === 'in_lane' || bike.pitState === 'exiting'
       ? 16.0
@@ -93,11 +96,11 @@ export function computeAiInput(bike, aiProfile, spline, allBikes, weatherId = 'd
 
   if (bike.speed > targetSpeed + 2.5) {
     throttle = 0;
-    brake = Math.min(1, (bike.speed - targetSpeed) * 0.14);
+    brake = Math.min(1, (bike.speed - targetSpeed) * 0.14 * diff.brakeMult);
   } else if (bike.speed > targetSpeed) {
     throttle = 0.35;
   } else {
-    throttle = Math.min(1, 0.78 + aiProfile.aggression * 0.22);
+    throttle = Math.min(1, (0.78 + aiProfile.aggression * 0.22) * diff.paceMult);
   }
 
   if (Math.abs(yawError) > 0.45 && bike.speed > 22) {

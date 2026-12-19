@@ -1,4 +1,5 @@
 import {
+  AI_DIFFICULTIES,
   BASE_FINAL_DRIVE,
   BASE_GEAR_RATIOS,
   PARTS_CATALOG,
@@ -23,6 +24,7 @@ export function createDefaultProfile() {
     autoShift: true,
     steerSensitivity: 1.0,
     raceMode: 'sprint',
+    aiDifficulty: 'pro',
     weatherMode: 'dry', // dry | wet | dynamic
     startCompound: 'medium',
     ownedParts: ['eng_0', 'trn_0', 'chs_0', 'aer_0', 'brk_0'],
@@ -122,17 +124,19 @@ export function upgradeSkill(profile, skillId) {
   return { ok: true, rank: current + 1 };
 }
 
-export function awardRaceRewards(profile, { track, raceMode = 'gp', position, gotFastestLap, penaltyTime = 0, bestLapTime }) {
+export function awardRaceRewards(profile, { track, raceMode = 'gp', aiDifficulty = 'pro', position, gotFastestLap, penaltyTime = 0, bestLapTime }) {
   const mode = RACE_MODES[raceMode] || RACE_MODES.gp;
+  const diff = AI_DIFFICULTIES[aiDifficulty] || AI_DIFFICULTIES.pro;
   const posMults = [1.0, 0.72, 0.54, 0.40, 0.30, 0.22];
   const posMult = posMults[Math.min(posMults.length - 1, Math.max(0, position - 1))];
 
-  const baseCash = Math.round(track.basePurse * mode.rewardMult * posMult);
-  const fastestBonus = gotFastestLap ? Math.round(track.basePurse * 0.16) : 0;
-  const cleanBonus = penaltyTime === 0 ? Math.round(track.basePurse * 0.12) : 0;
+  const rewardScale = mode.rewardMult * diff.rewardMult;
+  const baseCash = Math.round(track.basePurse * rewardScale * posMult);
+  const fastestBonus = gotFastestLap ? Math.round(track.basePurse * diff.rewardMult * 0.16) : 0;
+  const cleanBonus = penaltyTime === 0 ? Math.round(track.basePurse * diff.rewardMult * 0.12) : 0;
   const totalCash = baseCash + fastestBonus + cleanBonus;
 
-  const baseXp = Math.round(track.xpBase * mode.rewardMult * (0.45 + posMult * 0.75));
+  const baseXp = Math.round(track.xpBase * rewardScale * (0.45 + posMult * 0.75));
   const totalXp = baseXp + (gotFastestLap ? 45 : 0) + (penaltyTime === 0 ? 30 : 0);
 
   profile.cash += totalCash;

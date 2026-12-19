@@ -66,6 +66,12 @@ export const RACE_MODES = {
   gp: { id: 'gp', name: 'GRAND PRIX', lapMult: 1.0, rewardMult: 1.0 }
 };
 
+export const AI_DIFFICULTIES = {
+  rookie: { id: 'rookie', name: 'ROOKIE', paceMult: 0.84, cornerMult: 0.86, brakeMult: 0.85, rewardMult: 1.0 },
+  pro: { id: 'pro', name: 'PRO', paceMult: 1.0, cornerMult: 1.02, brakeMult: 1.0, rewardMult: 1.2 },
+  alien: { id: 'alien', name: 'ALIEN', paceMult: 1.11, cornerMult: 1.13, brakeMult: 1.15, rewardMult: 1.5 }
+};
+
 export const BASE_GEAR_RATIOS = [2.65, 2.02, 1.62, 1.35, 1.15, 1.01];
 export const BASE_FINAL_DRIVE = 2.68;
 
