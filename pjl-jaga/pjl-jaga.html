@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PJL Jaga - Pos JPL 412</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="viewport">
+    <canvas id="scene-canvas" aria-label="Tampilan 3D perlintasan kereta api JPL 412"></canvas>
+    <div id="wet-overlay" class="wet-overlay" aria-hidden="true" hidden></div>
+    <div id="sleep-overlay" class="sleep-overlay" aria-hidden="true" hidden></div>
+
+    <div id="loading-screen" class="overlay" role="status" aria-live="polite">
+      <div class="panel">
+        <div class="gate-stripe" aria-hidden="true"></div>
+        <h1>PJL Jaga</h1>
+        <p id="loading-text">Menyiapkan perlintasan JPL 412...</p>
+        <div class="progress-track" aria-hidden="true">
+          <div id="loading-bar" class="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="error-screen" class="overlay" hidden role="alert">
+      <div class="panel">
+        <div class="gate-stripe" aria-hidden="true"></div>
+        <h2>WebGL tidak tersedia</h2>
+        <p id="error-text">Browser tidak dapat menjalankan tampilan 3D. Muat ulang halaman atau aktifkan akselerasi grafis.</p>
+        <div class="action-row">
+          <button type="button" id="retry-btn" class="btn-primary">Muat Ulang</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="title-screen" class="overlay" hidden>
+      <div class="panel panel-wide">
+        <div class="gate-stripe" aria-hidden="true"></div>
+        <header class="panel-head">
+          <h1>PJL Jaga</h1>
+          <p class="subtitle">Pos Perlintasan JPL 412 &middot; Jalur Ganda</p>
+        </header>
+        <div class="brief">
+          <p>Dengarkan Semboyan 55 Genta, jawab telepon PPKA, tutup palang, awasi kereta dengan Tunjuk Sebut (cek Semboyan 21 &amp; as panas), bersihkan alur rel saat sepi, dan catat di Buku Dinas.</p>
+          <div class="shift-grid" role="radiogroup" aria-label="Pilih jadwal dinas">
+            <button type="button" class="shift-card" data-shift="pagi" aria-pressed="true">
+              <span class="shift-name">Dinas Pagi</span>
+              <span class="shift-meta">5 KA &middot; Cerah &middot; Pemotor Terobos, Pak Ogah, Papasan &amp; Batal</span>
+              <span class="shift-best" data-best="pagi">Rekor: -</span>
+            </button>
+            <button type="button" class="shift-card" data-shift="sore" aria-pressed="false">
+              <span class="shift-name">Sore Hujan</span>
+              <span class="shift-meta">6 KA &middot; Hujan, Mati Lampu, Truk Patahkan Palang, Ambulans, As Panas</span>
+              <span class="shift-best" data-best="sore">Rekor: -</span>
+            </button>
+            <button type="button" class="shift-card" data-shift="malam" aria-pressed="false">
+              <span class="shift-name">Dinas Malam</span>
+              <span class="shift-meta">6 KA &middot; Gelap, Ngantuk/Kopi, KLB, Becak Mogok, Semboyan 21</span>
+              <span class="shift-best" data-best="malam">Rekor: -</span>
+            </button>
+            <button type="button" class="shift-card" data-shift="endless" aria-pressed="false">
+              <span class="shift-name">Tanpa Batas</span>
+              <span class="shift-meta">Kereta terus datang &middot; Semua gangguan acak</span>
+              <span class="shift-best" data-best="endless">Rekor: -</span>
+            </button>
+          </div>
+          <dl class="controls-list">
+            <dt>Gerak &amp; Lihat</dt><dd>WASD / Panah + Mouse (atau geser layar di HP)</dd>
+            <dt>Interaksi</dt><dd>E / Klik Kiri (tahan E untuk engkol, dorong becak, atau HT darurat)</dd>
+            <dt>Atribut</dt><dd>1 Topi &middot; 2 Rompi &middot; 3 Jas Hujan &middot; 4 Senter &middot; Q Semboyan 3</dd>
+            <dt>Lapangan</dt><dd>F Peluit &middot; G Teriak! &middot; T Tunjuk Sebut &middot; Tab Jadwal &middot; Esc Jeda</dd>
+          </dl>
+        </div>
+          <div class="audio-settings">
+            <div class="setting-field">
+              <label for="siren-mode-title">Nada Palang</label>
+              <select id="siren-mode-title" data-siren-select>
+                <option value="kai">Sirene Mengayun KAI</option>
+                <option value="lonceng">Lonceng Klasik</option>
+              </select>
+            </div>
+            <div class="setting-field">
+              <label for="volume-title">Volume (<output id="volume-title-out" data-vol-out>85%</output>)</label>
+              <input id="volume-title" type="range" min="0" max="100" value="85" data-vol-range>
+            </div>
+          </div>
+          <div class="action-row">
+            <button type="button" id="start-btn" class="btn-primary">Mulai Dinas</button>
+            <button type="button" id="mute-title-btn" class="btn-secondary" aria-pressed="false">Suara: Aktif</button>
+          </div>
+      </div>
+    </div>
+
+    <section id="hud" hidden aria-label="Status dinas dan kendali">
+      <header class="hud-top">
+        <div class="hud-status">
+          <div class="hud-row">
+            <span id="hud-clock" class="clock">06:00</span>
+            <span id="hud-trains" class="meta">0 / 5 KA</span>
+            <span id="hud-score" class="meta">100 poin</span>
+            <span id="hud-power" class="status-tag">PLN Normal</span>
+            <span id="hud-fatigue" class="status-tag" hidden>Fokus 100%</span>
+          </div>
+          <p id="hud-objective" class="objective">Siaga di pos. Tunggu Semboyan Genta atau telepon PPKA.</p>
+          <div id="hud-alerts" class="alert-row" hidden></div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" id="btn-schedule" class="btn-hud" aria-controls="schedule-dialog">Jadwal</button>
+          <button type="button" id="btn-sound" class="btn-hud" aria-pressed="false">Suara: Aktif</button>
+          <button type="button" id="btn-pause" class="btn-hud" aria-controls="pause-dialog">Jeda</button>
+        </div>
+      </header>
+
+      <div id="hud-toast" class="toast" role="status" aria-live="polite" hidden></div>
+      <div id="shout-banner" class="shout-banner" role="alert" hidden>GOBLOK LU ANJING!!!</div>
+      <div id="crosshair" class="crosshair" aria-hidden="true"></div>
+      <div id="prompt-pill" class="prompt-pill" hidden></div>
+
+      <div id="hold-wrap" class="hold-wrap" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="hold-label" class="hold-label">Memproses...</span>
+        <div class="hold-track"><div id="hold-fill" class="hold-fill"></div></div>
+      </div>
+
+      <div class="bottom-stack">
+        <div id="radio-bar" class="radio-bar" role="status" aria-live="polite" hidden>
+          <span class="radio-tag">WARTA</span>
+          <span id="radio-text"></span>
+        </div>
+
+        <nav class="gear-bar" aria-label="Atribut dan aksi lapangan">
+          <button type="button" class="gear-btn" data-gear="cap" aria-pressed="false"><span>1</span> Topi</button>
+          <button type="button" class="gear-btn" data-gear="vest" aria-pressed="false"><span>2</span> Rompi</button>
+          <button type="button" class="gear-btn" data-gear="raincoat" aria-pressed="false"><span>3</span> Jas Hujan</button>
+          <button type="button" class="gear-btn" data-gear="flashlight" aria-pressed="false"><span>4</span> Senter</button>
+          <button type="button" class="gear-btn" data-gear="semboyan" aria-pressed="false"><span>Q</span> Semboyan 3</button>
+          <button type="button" id="btn-whistle" class="gear-btn"><span>F</span> Peluit</button>
+          <button type="button" id="btn-shout" class="gear-btn btn-shout"><span>G</span> Teriak!</button>
+          <button type="button" id="btn-salute" class="gear-btn" hidden><span>T</span> Tunjuk Sebut</button>
+        </nav>
+      </div>
+
+      <div id="touch-layer" class="touch-layer" hidden>
+        <div id="joystick-zone" class="joystick-zone" aria-label="Stik gerak">
+          <div id="joystick-base" class="joystick-base">
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+        </div>
+        <div id="look-zone" class="look-zone" aria-hidden="true"></div>
+        <div class="touch-buttons">
+          <button type="button" id="touch-interact" class="btn-touch btn-touch-primary" hidden>Pakai</button>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="schedule-dialog" aria-labelledby="schedule-title">
+      <div class="gate-stripe" aria-hidden="true"></div>
+      <header class="dialog-head">
+        <h2 id="schedule-title">Jadwal Kereta &amp; Buku Dinas</h2>
+        <button type="button" id="schedule-close" class="btn-secondary">Tutup</button>
+      </header>
+      <div class="dialog-body">
+        <p class="genta-legend"><strong>Semboyan 55 (Genta):</strong> 1x Timur (Hilir) &middot; 2x Barat (Hulu) &middot; 4x Pembatalan &middot; 8x Bahaya</p>
+        <table class="schedule-table">
+          <thead>
+            <tr>
+              <th scope="col">Jam</th>
+              <th scope="col">Kereta</th>
+              <th scope="col">Arah</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="schedule-body"></tbody>
+        </table>
+      </div>
+    </dialog>
+
+    <dialog id="pause-dialog" aria-labelledby="pause-title">
+      <div class="gate-stripe" aria-hidden="true"></div>
+      <header class="dialog-head">
+        <h2 id="pause-title">Dinas Dijeda</h2>
+      </header>
+      <div class="dialog-body">
+        <p id="pause-summary">Skor: 100 poin. Palang dan lalu lintas berhenti sementara.</p>
+        <div class="audio-settings">
+          <div class="setting-field">
+            <label for="siren-mode-pause">Nada Palang</label>
+            <select id="siren-mode-pause" data-siren-select>
+              <option value="kai">Sirene Mengayun KAI</option>
+              <option value="lonceng">Lonceng Klasik</option>
+            </select>
+          </div>
+          <div class="setting-field">
+            <label for="volume-pause">Volume (<output id="volume-pause-out" data-vol-out>85%</output>)</label>
+            <input id="volume-pause" type="range" min="0" max="100" value="85" data-vol-range>
+          </div>
+        </div>
+        <div class="action-row">
+          <button type="button" id="resume-btn" class="btn-primary">Lanjutkan Dinas</button>
+          <button type="button" id="end-shift-btn" class="btn-secondary" hidden>Akhiri Dinas</button>
+          <button type="button" id="restart-pause-btn" class="btn-secondary">Ulangi Dinas</button>
+          <button type="button" id="menu-pause-btn" class="btn-secondary">Menu Utama</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="result-dialog" aria-labelledby="result-title">
+      <div class="gate-stripe" aria-hidden="true"></div>
+      <header class="dialog-head">
+        <h2 id="result-title">Laporan Dinas Selesai</h2>
+      </header>
+      <div class="dialog-body">
+        <p id="result-headline" class="result-headline">100 poin</p>
+        <p id="result-detail"></p>
+        <dl id="result-kpis" class="kpi-grid"></dl>
+        <ul id="result-notes" class="notes-list"></ul>
+        <div class="action-row">
+          <button type="button" id="replay-btn" class="btn-primary">Main Lagi</button>
+          <button type="button" id="menu-result-btn" class="btn-secondary">Pilih Dinas Lain</button>
+        </div>
+      </div>
+    </dialog>
+  </main>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
