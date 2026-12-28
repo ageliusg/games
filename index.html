@@ -824,7 +824,7 @@
       </div>
       <div class="score-block">
         <span class="score-title">CABINETS</span>
-        <span class="score-val yellow">8 SLOTS</span>
+        <span class="score-val yellow">9 SLOTS</span>
       </div>
       <div class="score-block">
         <span class="score-title">ENGINE RENDER</span>
@@ -853,7 +853,7 @@
       </div>
 
       <div class="filter-switches" id="cartridgeFilters">
-        <button class="retro-switch-btn active" data-cat="all">ALL CARTRIDGES (8)</button>
+        <button class="retro-switch-btn active" data-cat="all">ALL CARTRIDGES (9)</button>
         <button class="retro-switch-btn" data-cat="simulation">SIMULATION</button>
         <button class="retro-switch-btn" data-cat="racing">RACING</button>
         <button class="retro-switch-btn" data-cat="strategy">STRATEGY</button>
@@ -1242,6 +1242,53 @@
         </div>
       </article>
 
+      <!-- CABINET 9: PJL JAGA -->
+      <article class="arcade-card"
+               data-cat="simulation strategy"
+               data-keywords="pjl jaga jpl 412 kereta api kai perlintasan palang genta semboyan 3d webgl threejs simulator indonesia"
+               style="--cabinet-border: #f2b90c; --cabinet-glow: rgba(242, 185, 12, 0.45);">
+
+        <div class="cabinet-marquee">
+          <span class="marquee-slot-badge" style="color: #f2b90c; text-shadow: 0 0 8px #f2b90c;">SLOT 09 // PJL JAGA</span>
+          <span class="marquee-icon-box" style="text-shadow: 0 0 12px #f2b90c;">🚆</span>
+        </div>
+
+        <div class="cabinet-screen">
+          <a href="pjl-jaga/pjl-jaga.html" class="cabinet-preview-link" aria-label="Launch PJL Jaga: Pos JPL 412">
+            <video class="cabinet-preview-video" loading="lazy" width="640" height="360" muted loop playsinline preload="none" poster="assets/previews/pjl-jaga-poster.jpg">
+              <source src="assets/previews/pjl-jaga.webm" type="video/webm">
+              <source src="assets/previews/pjl-jaga.mp4" type="video/mp4">
+            </video>
+          </a>
+          <span class="preview-hint" aria-hidden="true">8s preview</span>
+          <button type="button" class="preview-toggle-btn" aria-label="Play preview for PJL Jaga">Play</button>
+        </div>
+
+        <div class="cabinet-body">
+          <div class="cabinet-genre" style="color: #f2b90c;">3D INDONESIAN CROSSING GUARD SIM</div>
+          <h2 class="cabinet-title">PJL Jaga: Pos JPL 412</h2>
+          <p class="cabinet-desc">
+            First-person 3D Indonesian railway crossing simulator. Read Semboyan 55 genta bell codes, lower gates, inspect Semboyan 21 &amp; wheel sparks, equip shift gear, and survive blackouts, stuck becak, and stubborn terobos riders.
+          </p>
+
+          <div class="cartridge-specs">
+            <span class="spec-pill" style="border-color: #9a7408;">3D WEBGL</span>
+            <span class="spec-pill" style="border-color: #9a7408;">KAI SOP &amp; GENTA</span>
+            <span class="spec-pill" style="border-color: #9a7408;">4 SHIFTS</span>
+            <span class="spec-pill" style="border-color: #9a7408;">TOUCH / MOUSE</span>
+          </div>
+        </div>
+
+        <div class="cabinet-footer">
+          <div class="coin-slot-tag">
+            <span>🪙</span> 1 COIN = 1 PLAY
+          </div>
+          <a href="pjl-jaga/pjl-jaga.html" class="btn-coin-start" style="background: linear-gradient(180deg, #f2b90c, #a87904); color: #14191d; box-shadow: 0 4px 0 #000, 0 0 14px rgba(242, 185, 12, 0.6);">
+            START 1P [9] <span>▶</span>
+          </a>
+        </div>
+      </article>
+
       <!-- NO CARTRIDGES FOUND -->
       <div id="noCartridges" class="no-cartridges">
         <div>[!] NO CARTRIDGES MATCHED QUERY</div>
@@ -1302,6 +1349,12 @@
             Drag upward on the board to aim and release to launch your ball stack into numbered bricks. Draft special balls and relics between waves to chain combos and clear Iron Bulwark (Wave 10), Reactor Core (Wave 20), and The Monolith (Wave 30).
           </p>
         </article>
+        <article class="guide-card">
+          <h3>PJL Jaga: Pos JPL 412</h3>
+          <p>
+            Move with WASD and aim with the mouse (or touch thumbstick and look pad on mobile). Listen to Semboyan 55 genta bell codes, answer the PPKA phone, lower the barrier, wear weather gear (1-4), blow the whistle (F) or yell (G) at stubborn terobos bikers, use Semboyan 3 (Q) or HT for emergencies, and log each train in Buku Dinas.
+          </p>
+        </article>
       </div>
     </section>
 
@@ -1324,6 +1377,7 @@
       <span><span class="arcade-key-pill">[6]</span> VOLTYARD</span>
       <span><span class="arcade-key-pill">[7]</span> MOTO APEX</span>
       <span><span class="arcade-key-pill">[8]</span> RICOCHET</span>
+      <span><span class="arcade-key-pill">[9]</span> PJL JAGA</span>
       <span><span class="arcade-key-pill">[C]</span> TOGGLE CRT</span>
       <span><span class="arcade-key-pill">[M]</span> TOGGLE AUDIO</span>
       <span><span class="arcade-key-pill">[/]</span> SEARCH</span>
@@ -1692,6 +1746,9 @@
       } else if (e.key === '8') {
         retroAudio.playCoin();
         window.location.href = 'ricochet-rogue/ricochet-rogue.html';
+      } else if (e.key === '9') {
+        retroAudio.playCoin();
+        window.location.href = 'pjl-jaga/pjl-jaga.html';
       } else if (e.key === 'c' || e.key === 'C') {
         crtToggleBtn.click();
       } else if (e.key === 'm' || e.key === 'M') {

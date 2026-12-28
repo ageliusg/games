@@ -16,6 +16,8 @@
     { "source": "/ev-hub", "destination": "/ev-hub/ev-hub.html", "permanent": false },
     { "source": "/ev-hub/", "destination": "/ev-hub/ev-hub.html", "permanent": false },
     { "source": "/ricochet-rogue", "destination": "/ricochet-rogue/ricochet-rogue.html", "permanent": false },
-    { "source": "/ricochet-rogue/", "destination": "/ricochet-rogue/ricochet-rogue.html", "permanent": false }
+    { "source": "/ricochet-rogue/", "destination": "/ricochet-rogue/ricochet-rogue.html", "permanent": false },
+    { "source": "/pjl-jaga", "destination": "/pjl-jaga/pjl-jaga.html", "permanent": false },
+    { "source": "/pjl-jaga/", "destination": "/pjl-jaga/pjl-jaga.html", "permanent": false }
   ]
 }

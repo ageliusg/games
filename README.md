@@ -41,6 +41,7 @@ open lifelines/lifelines.html
 | **Apex Sim: 3D Racing** | [`apex-sim/`](file:///Users/ageliusg/Desktop/Antigravity/Games/apex-sim/apex-sim.html) | 3D WebGL (Three.js) racing simulator with manual 6-speed gear ratio tuning, tire temperature and wear modeling, fuel burn, pit stops, AI grid competitors, level-gated car upgrades, and driver skills. |
 | **Moto Apex: 3D GP Bikes** | [`moto-apex/`](file:///Users/ageliusg/Desktop/Antigravity/Games/moto-apex/moto-apex.html) | 3D WebGL (Three.js) MotoGP simulator with lean-angle physics, rider hang-off and tuck aero, toggleable Riding Assist vs Pro lowside/highside physics, TC/AW/EB electronics, Sprint/GP modes, and desktop + mobile touch controls. |
 | **Ricochet Rogue** | [`ricochet-rogue/`](file:///Users/ageliusg/Desktop/Antigravity/Games/ricochet-rogue/ricochet-rogue.html) | Turn-based physics brick-breaker deckbuilder with 8 special balls, 8 hook-driven relics, bombs, lasers, armored bricks, seeded runs, and a 3-boss progression ending with The Monolith at Wave 30. |
+| **PJL Jaga: Pos JPL 412** | [`pjl-jaga/`](file:///Users/ageliusg/Desktop/Antigravity/Games/pjl-jaga/pjl-jaga.html) | First-person 3D Indonesian railway crossing guard simulator (Three.js + Web Audio) with Semboyan 55 genta codes, Semboyan 21 & wheel-spark inspections, functional shift gear, PLN blackouts, manual cranking, stuck becak, ambulance priority, Pak Ogah, and stubborn terobos riders. |
 
 ---
 
